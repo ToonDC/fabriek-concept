@@ -1,0 +1,201 @@
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { ArrowUp, Maximize2, MessageSquare, Minus, Plus } from "lucide-react";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/ai-elements/conversation";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import {
+  PromptInput,
+  PromptInputFooter,
+  PromptInputSubmit,
+  PromptInputTextarea,
+} from "@/components/ai-elements/prompt-input";
+import { Button } from "@/components/ui/button";
+import { MascotMark } from "./Brand";
+import { cn } from "@/lib/utils";
+
+type ChatState = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  draft: string;
+  setDraft: (draft: string) => void;
+  messages: string[];
+  send: (text: string) => void;
+  reset: () => void;
+};
+const ChatContext = createContext<ChatState | null>(null);
+
+export function FactoryChatProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<string[]>([]);
+  return (
+    <ChatContext.Provider
+      value={{
+        open,
+        setOpen,
+        draft,
+        setDraft,
+        messages,
+        send: (text) => {
+          if (!text.trim()) return;
+          setMessages((prev) => [...prev, text.trim()]);
+          setDraft("");
+        },
+        reset: () => {
+          setMessages([]);
+          setDraft("");
+        },
+      }}
+    >
+      {children}
+    </ChatContext.Provider>
+  );
+}
+
+function useFactoryChat() {
+  const chat = useContext(ChatContext);
+  if (!chat) throw new Error("Factory chat provider is missing");
+  return chat;
+}
+
+export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
+  const { draft, setDraft, messages, send, reset, setOpen } = useFactoryChat();
+  return (
+    <section aria-label="Factory chat" className="flex h-full min-h-0 flex-col">
+      <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
+        <MascotMark className="size-9" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-base font-semibold">Factory chat</h1>
+          <p className="text-[11px] text-muted-foreground">Fabriek · UI preview</p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="New conversation"
+          aria-label="New conversation"
+          onClick={reset}
+        >
+          <Plus />
+        </Button>
+        {compact && (
+          <>
+            <Button variant="ghost" size="icon-sm" asChild title="Expand chat">
+              <Link to="/chat" aria-label="Expand chat" onClick={() => setOpen(false)}>
+                <Maximize2 />
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              title="Minimize chat"
+              aria-label="Minimize chat"
+              onClick={() => setOpen(false)}
+            >
+              <Minus />
+            </Button>
+          </>
+        )}
+      </header>
+      <Conversation className="min-h-0" aria-label="Chat messages">
+        <ConversationContent className={cn("mx-auto w-full gap-5", !compact && "max-w-3xl py-8")}>
+          <Message from="assistant">
+            <MessageContent>
+              <MessageResponse>{"What’s next in the factory?"}</MessageResponse>
+            </MessageContent>
+          </Message>
+          {messages.length === 0 && (
+            <div className="flex flex-wrap gap-2">
+              {[
+                "What needs my attention?",
+                "Summarize project progress",
+                "Which PRs are ready to merge?",
+              ].map((text) => (
+                <Button
+                  key={text}
+                  size="sm"
+                  variant="outline"
+                  className="h-auto whitespace-normal py-2 text-left"
+                  onClick={() => setDraft(text)}
+                >
+                  {text}
+                </Button>
+              ))}
+            </div>
+          )}
+          {messages.map((text, index) => (
+            <Message key={index} from="user">
+              <MessageContent className="group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
+                <MessageResponse
+                  skipHtml
+                  disallowedElements={["img", "iframe", "video", "audio", "script", "style"]}
+                >
+                  {text}
+                </MessageResponse>
+              </MessageContent>
+            </Message>
+          ))}
+          {messages.length > 0 && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Message added to this preview. The factory is not connected to chat yet.
+            </p>
+          )}
+          <div className="flex items-center gap-3 text-xs">
+            <Button variant="link" size="sm" className="px-0" asChild>
+              <Link to="/reviews">Review pending decisions</Link>
+            </Button>
+            <Button variant="link" size="sm" className="px-0" asChild>
+              <Link to="/">View projects</Link>
+            </Button>
+          </div>
+        </ConversationContent>
+        <ConversationScrollButton aria-label="Scroll to latest message" />
+      </Conversation>
+      <div className={cn("shrink-0 px-4 pb-4 pt-2", !compact && "mx-auto w-full max-w-3xl")}>
+        <PromptInput onSubmit={({ text }) => send(text)} maxFiles={0}>
+          <PromptInputTextarea
+            aria-label="Message the factory"
+            placeholder="Ask the factory…"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            className="min-h-20"
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) e.preventDefault();
+            }}
+          />
+          <PromptInputFooter className="justify-end">
+            <PromptInputSubmit status="ready" disabled={!draft.trim()} aria-label="Send message">
+              <ArrowUp />
+            </PromptInputSubmit>
+          </PromptInputFooter>
+        </PromptInput>
+      </div>
+    </section>
+  );
+}
+
+export function FloatingFactoryChat() {
+  const { open, setOpen } = useFactoryChat();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  if (path === "/chat" || path === "/planning" || path === "/ide" || path === "/agents")
+    return null;
+  return open ? (
+    <div className="fixed bottom-4 right-4 z-40 h-[min(540px,calc(100dvh-88px))] w-[min(420px,calc(100vw-32px))] overflow-hidden rounded-lg border bg-card shadow-raised">
+      <FactoryChatSurface compact />
+    </div>
+  ) : (
+    <Button
+      className="group fixed bottom-5 right-5 z-40 h-12 gap-0 rounded-full px-4 shadow-raised group-hover:gap-2"
+      aria-label="Open factory chat"
+      onClick={() => setOpen(true)}
+    >
+      <MessageSquare />
+      <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:max-w-40 group-hover:opacity-100 group-focus-visible:max-w-40 group-focus-visible:opacity-100">
+        Chat with factory
+      </span>
+    </Button>
+  );
+}
