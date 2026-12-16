@@ -24,6 +24,11 @@ export function MobileShell({ items }: { items: typeof nav }) {
     if (!v) return;
     const update = () => {
       const style = document.documentElement.style;
+      if (v.height < window.innerHeight - 110) style.setProperty("--keyboard-open", "1");
+      else if (style.getPropertyValue("--keyboard-open")) {
+        style.removeProperty("--keyboard-open");
+        document.querySelector<HTMLTextAreaElement>(".chat-page textarea:focus")?.blur();
+      }
       style.setProperty("--view-height", v.height + "px");
       style.setProperty("--view-top", v.offsetTop + "px");
     };

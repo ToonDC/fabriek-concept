@@ -1,3 +1,12 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUp, Maximize2, MessageSquare, Minus, Plus } from "lucide-react";
@@ -63,9 +72,32 @@ function useFactoryChat() {
 }
 
 export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
+  const mobile = useIsMobile();
+  const [confirm, setConfirm] = useState(false);
   const { draft, setDraft, messages, send, reset, setOpen } = useFactoryChat();
   return (
     <section aria-label="Factory chat" className="flex h-full min-h-0 flex-col">
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start a new conversation?</DialogTitle>
+            <DialogDescription>This clears the current messages and draft.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              Keep conversation
+            </Button>
+            <Button
+              onClick={() => {
+                reset();
+                setConfirm(false);
+              }}
+            >
+              Start new chat
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
         <MascotMark className="size-9" />
         <div className="min-w-0 flex-1">
@@ -77,7 +109,8 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
           size="icon-sm"
           title="New conversation"
           aria-label="New conversation"
-          onClick={reset}
+          className="max-[900px]:size-11"
+          onClick={() => (mobile && (draft || messages.length) ? setConfirm(true) : reset())}
         >
           <Plus />
         </Button>
@@ -143,7 +176,7 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
               Message added to this preview. The factory is not connected to chat yet.
             </p>
           )}
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <Button variant="link" size="sm" className="px-0" asChild>
               <Link to="/reviews">Review pending decisions</Link>
             </Button>
@@ -161,12 +194,20 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
             placeholder="Ask the factory…"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="min-h-20"
+            className="min-h-20 max-[900px]:min-h-11 max-[900px]:max-h-[20dvh]"
+            onKeyDown={(e) => {
+              if (mobile && e.key === "Escape") e.currentTarget.blur();
+            }}
             onPaste={(e) => {
               if (e.clipboardData.files.length) e.preventDefault();
             }}
           />
           <PromptInputFooter className="justify-end">
+            {mobile && (
+              <span className="mr-auto text-xs text-muted-foreground">
+                Simulation · No live connection
+              </span>
+            )}
             <PromptInputSubmit status="ready" disabled={!draft.trim()} aria-label="Send message">
               <ArrowUp />
             </PromptInputSubmit>

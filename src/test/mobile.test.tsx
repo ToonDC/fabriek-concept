@@ -87,3 +87,26 @@ it("steps through one file at a time", () => {
   fireEvent.click(screen.getByRole("button", { name: "Next file" }));
   expect(previous()).toBeEnabled();
 });
+
+import { FactoryChatProvider, FactoryChatSurface } from "@/components/fabriek/FactoryChat";
+it("confirms before clearing the current chat draft", () => {
+  window.innerWidth = 390;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  render(
+    <FactoryChatProvider>
+      <FactoryChatSurface />
+    </FactoryChatProvider>,
+  );
+  fireEvent.click(screen.getByText("Summarize project progress"));
+  fireEvent.click(screen.getByLabelText("New conversation"));
+  fireEvent.click(screen.getByText("Keep conversation"));
+  expect(screen.getByLabelText("Message the factory")).toHaveValue("Summarize project progress");
+  vi.unstubAllGlobals();
+});
