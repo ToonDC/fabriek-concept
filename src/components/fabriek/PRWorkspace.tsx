@@ -29,8 +29,18 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
   const { openPR, setIdeSearch, project, setProject } = useFabriek();
   const { resolveComment, reviewPR, projectName, sim } = useFabriek();
   const mobile = useIsMobile();
-  const { href, leavePanel } = useMobileNavigation();
-  const review = useReviewDraft(["review", pr.project, pr.id], pr.note ?? "");
+  const { href, leavePanel, memory } = useMobileNavigation();
+  const draftKey = "pr-note:" + pr.id;
+  const cached = memory?.get(draftKey);
+  const review = useReviewDraft(
+    ["review", pr.project, pr.id],
+    pr.note ?? "",
+    typeof cached === "string" ? cached : undefined,
+  );
+  function clearNote() {
+    memory?.delete(draftKey);
+    review.clear();
+  }
   const { value: note, change: setNote } = review;
   const { confirm, dialog } = useDiscardDialog();
   const disabled = sim === "disconnected";
@@ -38,7 +48,7 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
   const ready = pr.state === "Ready to merge";
   const outstanding = pr.reviewers.filter((r) => !r.endsWith("· approved"));
   const submit = (verdict: "approved" | "changes") => {
-    review.clear();
+    clearNote();
     reviewPR(pr.id, verdict, note.trim());
     toast.success(verdict === "approved" ? "Review approved" : "Changes requested", {
       description: "Saved in this session.",
@@ -61,7 +71,7 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
       onOpenChange={(open) => {
         if (!open)
           confirm(review.dirty, () => {
-            review.clear();
+            clearNote();
             openPR(null);
           });
       }}
@@ -189,7 +199,11 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
                     size="sm"
                     className="ml-auto"
                     onClick={() => {
-                      if (mobile && !href.startsWith("/ide")) leavePanel(() => openPR(pr.id));
+                      if (mobile && !href.startsWith("/ide")) {
+                        if (review.dirty) memory?.set(draftKey, note);
+                        else memory?.delete(draftKey);
+                        leavePanel(() => openPR(pr.id));
+                      }
                       if (!mobile && project !== "all" && project !== pr.project) setProject("all");
                       setIdeSearch("");
                       openPR(null);

@@ -65,9 +65,9 @@ function enqueue(task: () => Promise<void>) {
   });
 }
 
-export function useReviewDraft(context: unknown[], initial = "") {
+export function useReviewDraft(context: unknown[], initial = "", resume?: string) {
   const location = JSON.stringify(context);
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useState(resume ?? initial);
   // Lazily derive the storage key once per input, never during server rendering.
   const getEntry = useMemo(() => {
     let cached: ReturnType<typeof entry> | undefined;
@@ -75,7 +75,7 @@ export function useReviewDraft(context: unknown[], initial = "") {
   }, [location]);
   const previous = useRef(getEntry);
   const generation = useRef(0);
-  const latest = useRef<string | null>(null);
+  const latest = useRef<string | null>(resume ?? null);
   useEffect(() => {
     let active = true;
     const old = previous.current;

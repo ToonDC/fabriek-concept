@@ -96,10 +96,13 @@ function GroupedActivity() {
   const { activity, jobs, projectName, openJob } = useFabriek();
   const { href } = useMobileNavigation();
   const [scope, setScope] = useScreenState(
-    "activity:" + href,
+    href.includes("?") ? null : "activity.scope",
     new URLSearchParams(href.split("?")[1]).get("project") ?? "all",
   );
-  const [expanded, setExpanded] = useScreenState<string[]>("expanded:" + href, []);
+  const [expanded, setExpanded] = useScreenState<string[]>(
+    href.includes("?") ? null : "activity.expanded",
+    [],
+  );
   const groups = new Map<string, ActivityEvent[]>();
   // The store prepends new events. Insertion order also orders the groups.
   for (const event of activity) {

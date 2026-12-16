@@ -239,37 +239,7 @@ export function Agents({
       : undefined;
   return (
     <div className="mx-auto max-w-[1480px] pb-10">
-      {mobile ? (
-        !selected && (
-          <div className="space-y-2 mb-3">
-            <div className="flex items-center gap-2">
-              <div className="segments flex-1">
-                {["Runs", "Definitions"].map((label, i) => (
-                  <button
-                    key={label}
-                    aria-pressed={definitions === !!i}
-                    onClick={() => setDefinitions(!!i)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <NewAgent onCreated={(id) => navigate(id, "task.md")} />
-            </div>
-            <div className="grid gap-2 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-              <Input
-                className="min-w-0 bg-card h-11"
-                type="search"
-                aria-label="Search runs and definitions"
-                placeholder="Search agents…"
-                value={search}
-                onChange={(e) => setAgentSearch(e.target.value)}
-              />
-              <ProjectSelect value={project} onChange={setScope} />
-            </div>
-          </div>
-        )
-      ) : (
+      <div className={cn("agent-heading", mobile && selected && "hidden")}>
         <PageHeader
           title="Agents"
           description={
@@ -278,34 +248,61 @@ export function Agents({
               : "Track current work and inspect the definitions behind each run."
           }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border bg-muted p-1">
-                {[
-                  { id: undefined, label: "Runs", icon: Activity },
-                  {
-                    id: active?.id ?? items[0]?.id ?? "forge",
-                    label: "Definitions",
-                    icon: FileStack,
-                  },
-                ].map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={label}
-                    aria-pressed={!!id === !!selected}
-                    onClick={() => {
-                      if (!!id !== !!selected) navigate(id);
-                    }}
-                    className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
-                  >
-                    <Icon className="size-4" />
-                    {label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap max-[900px]:w-full items-center gap-2">
+              {mobile ? (
+                <div className="segments flex-1">
+                  {["Runs", "Definitions"].map((label, i) => (
+                    <button
+                      key={label}
+                      aria-pressed={definitions === !!i}
+                      onClick={() => setDefinitions(!!i)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex rounded-lg border bg-muted p-1">
+                  {[
+                    { id: undefined, label: "Runs", icon: Activity },
+                    {
+                      id: active?.id ?? items[0]?.id ?? "forge",
+                      label: "Definitions",
+                      icon: FileStack,
+                    },
+                  ].map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={label}
+                      aria-pressed={!!id === !!selected}
+                      onClick={() => {
+                        if (!!id !== !!selected) navigate(id);
+                      }}
+                      className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+                    >
+                      <Icon className="size-4" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <NewAgent onCreated={(id) => navigate(id, "task.md")} />
             </div>
           }
         />
-      )}
+        {mobile && (
+          <div className="grid gap-2 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <Input
+              className="min-w-0 bg-card h-11"
+              type="search"
+              aria-label="Search runs and definitions"
+              placeholder="Search agents…"
+              value={search}
+              onChange={(e) => setAgentSearch(e.target.value)}
+            />
+            <ProjectSelect value={project} onChange={setScope} />
+          </div>
+        )}
+      </div>{" "}
       <StateBanner />
       {sim === "loading" ? (
         <LoadingRows />

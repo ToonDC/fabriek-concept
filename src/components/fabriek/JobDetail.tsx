@@ -142,12 +142,38 @@ function Permission({ job }: { job: Job }) {
     </Button>
   );
 }
-function DecisionActions({ job }: { job: Job }) {
+function useChangeRequest(id: string) {
+  // Keep each job’s note through layout changes and jumps to linked jobs in this sheet.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const note = drafts[id] ?? "";
+  const askingChanges = drafts[id] !== undefined;
+  function setNote(value: string) {
+    setDrafts((current) => ({ ...current, [id]: value }));
+  }
+  function setAskingChanges(asking: boolean) {
+    setDrafts((current) => {
+      const next = { ...current };
+      if (asking) next[id] = "";
+      else delete next[id];
+      return next;
+    });
+  }
+  const { confirm, dialog } = useDiscardDialog();
+  return {
+    note,
+    setNote,
+    askingChanges,
+    setAskingChanges,
+    confirm,
+    dialog,
+    dirty: Object.values(drafts).some(Boolean),
+  };
+}
+type ChangeRequest = ReturnType<typeof useChangeRequest>;
+function DecisionActions({ job, request }: { job: Job; request: ChangeRequest }) {
   const { approve, requestChanges, decisions, sim } = useFabriek();
   const mobile = useIsMobile();
-  const { confirm, dialog } = useDiscardDialog();
-  const [note, setNote] = useState("");
-  const [askingChanges, setAskingChanges] = useState(false);
+  const { note, setNote, askingChanges, setAskingChanges, confirm, dialog } = request;
   const paused = sim === "disconnected";
   const decision = decisions[job.id];
 
@@ -174,7 +200,6 @@ function DecisionActions({ job }: { job: Job }) {
   if (job.attention?.kind !== "decision") return null;
   function cancel() {
     confirm(!!note, () => {
-      setNote("");
       setAskingChanges(false);
     });
   }
@@ -195,7 +220,7 @@ function DecisionActions({ job }: { job: Job }) {
           onClick={() => {
             requestChanges(job.id, note.trim());
             setAskingChanges(false);
-            setNote("");
+
             toast("Changes requested", {
               description: `${job.id} goes back to implementation.`,
             });
@@ -236,7 +261,10 @@ function DecisionActions({ job }: { job: Job }) {
             </DialogContent>
           </Dialog>
         ) : (
-          form
+          <>
+            {form}
+            {dialog}
+          </>
         )
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -272,12 +300,14 @@ function DecisionActions({ job }: { job: Job }) {
 }
 
 function DetailBody({
+  request,
   job,
   detail,
   expanded,
 }: {
   job: Job;
   detail: JobDetailData | undefined;
+  request: ChangeRequest;
   expanded: boolean;
 }) {
   const mobile = useIsMobile();
@@ -370,7 +400,7 @@ function DetailBody({
                 </Link>
               </Button>
             )}
-            {(!mobile || decision) && <DecisionActions job={job} />}
+            {(!mobile || decision) && <DecisionActions request={request} job={job} />}
           </div>
         )}
       </div>
@@ -665,6 +695,7 @@ export function JobDetail() {
 
 function JobPanel() {
   const { selectedJobId, openJob, jobs, projectName } = useFabriek();
+  const request = useChangeRequest(selectedJobId ?? "");
   const mobile = useIsMobile();
   const [wide, setExpanded] = useState(false);
   const expanded = mobile || wide;
@@ -676,7 +707,7 @@ function JobPanel() {
       open={!!job}
       onOpenChange={(open) => {
         if (!open) {
-          openJob(null);
+          request.confirm(request.dirty, () => openJob(null));
         }
       }}
     >
@@ -718,7 +749,12 @@ function JobPanel() {
               </Button>
             </div>
             <div key={job.id} ref={scroll} className="min-h-0 flex-1 overflow-y-auto">
-              <DetailBody job={job} detail={jobDetails[job.id]} expanded={expanded} />
+              <DetailBody
+                request={request}
+                job={job}
+                detail={jobDetails[job.id]}
+                expanded={expanded}
+              />
             </div>
             {mobile &&
               (job.attention?.kind === "decision" || job.attention?.kind === "permission") && (
@@ -726,12 +762,13 @@ function JobPanel() {
                   {job.attention.kind === "permission" ? (
                     <Permission job={job} />
                   ) : (
-                    <DecisionActions job={job} />
+                    <DecisionActions request={request} job={job} />
                   )}
                 </div>
               )}
           </>
         )}
+        {!request.askingChanges && request.dialog}
       </SheetContent>
     </Sheet>
   );

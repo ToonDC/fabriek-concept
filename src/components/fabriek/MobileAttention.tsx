@@ -7,11 +7,13 @@ import { useMobileNavigation } from "./mobile-navigation";
 import { SnoozeControl, SampleUpdate } from "./SnoozeControl";
 
 export function MobileAttention() {
-  const { queue, snoozedItems, projectName, openAction, dismiss, sim } = useFabriek();
+  const { queue, snoozedItems, projectName, openAction, dismiss, wake, sim } = useFabriek();
   const { href } = useMobileNavigation();
   const [origin, setOrigin] = useState<string>();
   const [section, setSection] = useState("Actionable");
   const [source, setSource] = useState("All sources");
+  const [lastSnoozed, setLastSnoozed] = useState<string>();
+  const undo = snoozedItems.find((item) => item.id === lastSnoozed);
   const scroll = useRef(0);
   const total = sim === "loading" ? "…" : attentionCount(queue);
   const filtered = (items: ActionItem[]) =>
@@ -33,6 +35,7 @@ export function MobileAttention() {
       open={origin === href}
       onOpenChange={(open) => {
         if (open) {
+          setLastSnoozed(undefined);
           setSection("Actionable");
           setSource("All sources");
           scroll.current = 0;
@@ -128,7 +131,7 @@ export function MobileAttention() {
                       <span className="text-muted-foreground text-[13px]">{i.reason}</span>
                     </button>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground min-h-11 [&>button]:min-h-11">
-                      <SnoozeControl id={i.id} title={i.title} />
+                      <SnoozeControl id={i.id} title={i.title} onSnoozed={setLastSnoozed} />
                       {section === "Snoozed" && <SampleUpdate id={i.id} />}
                       {i.kind !== "job" && (
                         <button className="ml-auto" onClick={() => dismiss(i.id)}>
@@ -142,6 +145,14 @@ export function MobileAttention() {
             </section>
           ))}
         </div>
+        {undo && section !== "Snoozed" && (
+          <div role="status" className="mobile-actions items-center text-sm">
+            <span className="truncate flex-1">Snoozed · {undo.title}</span>
+            <button className="font-semibold text-primary" onClick={() => wake(undo.id)}>
+              Undo
+            </button>
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

@@ -60,14 +60,14 @@ function JobResults({ href }: { href: string }) {
   const store = useFabriek();
   const { setStation, openJob, sim, projectName } = store;
   const params = new URLSearchParams(href.split("?")[1]);
-  const [filters, setFilters] = useScreenState("jobs:" + href, {
+  const [filters, setFilters] = useScreenState(params.has("project") ? null : "jobs.filters", {
     ...defaults,
     project: params.get("project") ?? "all",
     station: stations.find((s) => s.id === params.get("station"))?.id ?? null,
   });
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useScreenState("query:" + href, "");
+  const [query, setQuery] = useScreenState(params.has("project") ? null : "jobs.search", "");
   const { sortKey, sortAsc, lifecycle } = filters;
   const station = mobile ? filters.station : store.station;
   const search = mobile ? query : store.search;

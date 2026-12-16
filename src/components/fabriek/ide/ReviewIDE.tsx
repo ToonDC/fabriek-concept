@@ -478,8 +478,8 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
     setIdeSearch: desktopSetSearch,
   } = useFabriek();
   const mobile = useIsMobile();
-  const [scope, setScope] = useScreenState("ide.project:" + prId, "all");
-  const [query, setQuery] = useScreenState("ide.search:" + prId, "");
+  const [scope, setScope] = useScreenState(prId ? null : "ide.project", "all");
+  const [query, setQuery] = useScreenState(prId ? null : "ide.search", "");
   const project = mobile ? scope : desktopProject;
   const ideSearch = mobile ? query : desktopSearch;
   const setIdeSearch = mobile ? setQuery : desktopSetSearch;
@@ -493,7 +493,8 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
         field.toLowerCase().includes(q),
       ),
   );
-  const pr = matches.find((p) => p.id === prId) ?? matches[0];
+  const missing = mobile && !!prId && !prs.some((p) => p.id === prId);
+  const pr = missing ? undefined : (matches.find((p) => p.id === prId) ?? matches[0]);
   return (
     <>
       <StateBanner />
@@ -520,12 +521,22 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
         </section>
       ) : (
         <EmptyState
-          title={q ? "No matching pull requests" : "No pull requests in this view"}
+          title={
+            missing
+              ? "Pull request unavailable"
+              : q
+                ? "No matching pull requests"
+                : "No pull requests in this view"
+          }
           action={
-            q && (
-              <Button variant="outline" onClick={() => setIdeSearch("")}>
-                Show all pull requests
-              </Button>
+            missing && prs[0] ? (
+              <Button onClick={() => onSelect(prs[0]!.id)}>View available PR</Button>
+            ) : (
+              q && (
+                <Button variant="outline" onClick={() => setIdeSearch("")}>
+                  Show all pull requests
+                </Button>
+              )
             )
           }
         />

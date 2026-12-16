@@ -28,15 +28,21 @@ export function SnoozeControl({
   id,
   title,
   compact = false,
+  onSnoozed,
 }: {
   id: string;
   title: string;
   compact?: boolean;
+  onSnoozed?: (id: string) => void;
 }) {
   const { snooze, isSnoozed, wake } = useFabriek();
   const mobile = useIsMobile();
   function choose([mode, label]: (typeof modes)[number]) {
     snooze(id, mode);
+    if (mobile) {
+      onSnoozed?.(id);
+      return;
+    }
     toast("Snoozed", { description: label, action: { label: "Undo", onClick: () => wake(id) } });
   }
   if (isSnoozed(id))

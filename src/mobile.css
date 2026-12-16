@@ -341,3 +341,32 @@
     }
   }
 }
+@media (width < 900px) {
+  /* Embedded keyboards may shrink the visual viewport without changing media queries. */
+  .mobile-panel {
+    container-type: size;
+    container-name: panel;
+  }
+  @container panel (height < 500px) {
+    .mobile-panel header.sticky,
+    .mobile-panel .panel-head,
+    .mobile-panel [aria-label="Inline discussion"] > div:last-child {
+      position: static;
+    }
+    .mobile-panel .panel-actions,
+    .mobile-panel .mobile-actions {
+      position: static;
+    }
+  }
+}
+@media (width < 900px) {
+  .agent-heading {
+    margin-bottom: 12px;
+  }
+  .agent-heading > div:first-child {
+    margin-bottom: 8px;
+  }
+  .agent-heading > div:first-child > div:first-child {
+    display: none;
+  }
+}

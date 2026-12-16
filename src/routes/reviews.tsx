@@ -28,6 +28,10 @@ export const Route = createFileRoute("/reviews")({
 });
 
 function Page() {
+  const { href } = useMobileNavigation();
+  return <Reviews key={href} href={href} />;
+}
+function Reviews({ href }: { href: string }) {
   const {
     visibleJobs: desktopJobs,
     jobs,
@@ -43,12 +47,9 @@ function Page() {
   } = useFabriek();
 
   const mobile = useIsMobile();
-  const { href } = useMobileNavigation();
-  const [scope, setScope] = useScreenState(
-    "reviews.scope:" + href,
-    new URLSearchParams(href.split("?")[1]).get("project") ?? "all",
-  );
-  const [tab, setTab] = useScreenState("reviews.tab:" + href, "Decisions");
+  const linked = new URLSearchParams(href.split("?")[1]).get("project");
+  const [scope, setScope] = useScreenState(linked ? null : "reviews.scope", linked ?? "all");
+  const [tab, setTab] = useScreenState(linked ? null : "reviews.tab", "Decisions");
   const project = mobile ? scope : desktopProject;
   const visibleJobs = mobile
     ? jobs.filter((j) => sim !== "empty" && (scope === "all" || scope === j.project))

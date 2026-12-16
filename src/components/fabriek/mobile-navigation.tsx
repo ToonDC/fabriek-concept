@@ -26,13 +26,13 @@ const Navigation = createContext<{
 export const useMobileNavigation = () => useContext(Navigation);
 
 // A session belongs to this provider, never to another tab or SSR request.
-export function useScreenState<T>(key: string, initial: T) {
+export function useScreenState<T>(key: string | null, initial: T) {
   const { memory } = useMobileNavigation();
   const [value, setValue] = useState<T>(() =>
-    memory?.has(key) ? (memory.get(key) as T) : initial,
+    key !== null && memory?.has(key) ? (memory.get(key) as T) : initial,
   );
   useLayoutEffect(() => {
-    memory?.set(key, value);
+    if (key !== null) memory?.set(key, value);
   }, [memory, key, value]);
   return [value, setValue] as const;
 }
@@ -68,7 +68,8 @@ export function MobileNavigation({ children }: { children: ReactNode }) {
     returning.current = null;
     if (!mobile) return;
     const id = requestAnimationFrame(() => {
-      window.scrollTo(0, Number(memory.get("scroll:" + href) ?? 0));
+      const saved = memory.get("scroll:" + href);
+      if (typeof saved === "number") window.scrollTo(0, saved);
       target?.restore?.();
     });
     return () => cancelAnimationFrame(id);
