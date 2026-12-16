@@ -1,3 +1,4 @@
+import { MobileNavigation } from "@/components/fabriek/mobile-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -80,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Fabriek Concept — Interactive prototype" },
       {
         name: "description",
@@ -133,14 +134,16 @@ function RootComponent() {
       <FabriekProvider>
         <TooltipProvider>
           <FactoryChatProvider>
-            <AppShell>
-              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-              <Outlet />
-            </AppShell>
-            <JobDetail />
-            <PRWorkspace onOpenIDE={(pr) => router.navigate({ to: "/ide", search: { pr } })} />
-            <WorkerPrompt />
-            <Toaster richColors position="bottom-right" />
+            <MobileNavigation>
+              <AppShell>
+                {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                <Outlet />
+              </AppShell>
+              <JobDetail />
+              <PRWorkspace onOpenIDE={(pr) => router.navigate({ to: "/ide", search: { pr } })} />
+              <WorkerPrompt />
+              <Toaster richColors position="bottom-right" />
+            </MobileNavigation>
           </FactoryChatProvider>
         </TooltipProvider>
       </FabriekProvider>

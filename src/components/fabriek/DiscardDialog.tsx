@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useState } from "react";
 import {
   AlertDialog,
@@ -23,7 +24,10 @@ export function useDiscardDialog() {
       }}
     >
       <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-lg">
-        <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+        <AlertDialogCancel aria-label="Close" className="panel-close min-[900px]:hidden">
+          <X />
+        </AlertDialogCancel>
+        <AlertDialogTitle className="mr-10">Discard unsaved changes?</AlertDialogTitle>
         <AlertDialogDescription>
           Your draft will be removed from this tab. This cannot be undone.
         </AlertDialogDescription>

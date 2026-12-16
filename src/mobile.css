@@ -1,0 +1,199 @@
+@media (width < 900px) {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --head: calc(56px + var(--safe-top));
+    --tabs: calc(66px + var(--safe-bottom));
+    scroll-padding-block: var(--head) var(--tabs);
+  }
+  main {
+    padding: 14px max(14px, env(safe-area-inset-right)) calc(var(--tabs) + 18px)
+      max(14px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mobile-head,
+  .mobile-tabs {
+    z-index: 35;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+  }
+  .mobile-head {
+    position: sticky;
+    top: 0;
+    min-height: var(--head);
+    gap: 8px;
+    padding: var(--safe-top) max(14px, env(safe-area-inset-right)) 0
+      max(12px, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    min-height: var(--tabs);
+    border-top: 1px solid var(--border);
+    padding: 5px max(5px, env(safe-area-inset-right)) calc(5px + var(--safe-bottom))
+      max(5px, env(safe-area-inset-left));
+    box-shadow: 0 -4px 18px #153d3306;
+  }
+  .mobile-tabs > * {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 5px 0;
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--muted-foreground);
+  }
+  .mobile-tabs svg {
+    width: 42px;
+    height: 26px;
+    padding: 3px;
+  }
+  .mobile-tabs [aria-current] {
+    color: var(--primary);
+  }
+  .mobile-tabs [aria-current] svg {
+    background: var(--accent);
+    border-radius: 1rem;
+  }
+  .touch-icon,
+  .mobile-panel .panel-close {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 12px;
+  }
+  .mobile-head > .touch-icon {
+    margin-left: -10px;
+  }
+  .mobile-list {
+    background: var(--card);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .mobile-list > * + * {
+    border-top: 1px solid var(--border);
+  }
+  .mobile-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px;
+    font-size: 0.875rem;
+    min-height: 44px;
+  }
+  input:not([type="checkbox"], [type="radio"]),
+  textarea {
+    font-size: 16px;
+  }
+  .mobile-panel {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: var(--view-top, 0px) 0 auto;
+    translate: none;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    height: var(--view-height, 100dvh);
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    animation: none;
+    transition: none;
+    padding: var(--safe-top) max(0px, env(safe-area-inset-right)) var(--safe-bottom)
+      max(0px, env(safe-area-inset-left));
+    overflow-wrap: anywhere;
+    gap: 0;
+  }
+  .mobile-panel > .panel-close {
+    position: fixed;
+    top: calc(var(--view-top, 0px) + var(--safe-top) + 6px);
+    right: max(8px, env(safe-area-inset-right));
+    z-index: 49;
+    margin: 0;
+    padding: 0;
+    opacity: 1;
+    background: var(--card);
+    color: var(--foreground);
+    border: none;
+    box-shadow: none;
+  }
+  .panel-close svg {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-panel .panel-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    flex-shrink: 0;
+    text-align: left;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 56px 16px 16px;
+    min-height: 56px;
+  }
+  .mobile-panel .panel-actions,
+  .mobile-actions {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 12px;
+    margin-top: auto;
+    z-index: 8;
+    flex: none;
+  }
+  .mobile-panel .panel-actions button,
+  .mobile-actions button {
+    margin: 0;
+    min-height: 44px;
+    white-space: normal;
+    height: auto;
+    flex: auto;
+  }
+  .mobile-panel > [role="alert"],
+  .mobile-panel > form,
+  .mobile-panel[role="alertdialog"] > :is(h2, p) {
+    padding: 16px;
+  }
+  .mobile-panel > form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .mobile-panel > form > .panel-actions {
+    margin-inline: -16px;
+    margin-bottom: -16px;
+  }
+  .mobile-panel > * {
+    min-width: 0;
+  }
+  .mobile-panel[data-state="closed"] {
+    display: none;
+  }
+  @media (max-height: 480px) {
+    .mobile-panel .panel-head {
+      position: static;
+    }
+    .mobile-panel .panel-actions,
+    .mobile-actions {
+      position: static;
+    }
+  }
+}
