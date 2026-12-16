@@ -1,3 +1,4 @@
+import { FabHeader } from "@/components/fabriek/DashboardFab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { agentName } from "@/lib/fabriek/data";
 import {
@@ -72,13 +73,26 @@ function Reviews({ href }: { href: string }) {
   const verdicts = activity.filter(
     (e) => relevant(e.jobId) && (e.kind === "review" || e.kind === "decision"),
   );
+  const hasRequests =
+    ((!mobile || tab === "Decisions") && waiting.length > 0) ||
+    ((!mobile || tab === "Permissions") && permissions.length > 0);
+  const showPRs = !mobile || tab === "PRs";
+  const pose = hasRequests
+    ? "attention"
+    : showPRs && reviewable.some((pr) => pr.ci === "Failed")
+      ? "error"
+      : showPRs && reviewable.length
+        ? "waiting"
+        : "idle";
   const decided = Object.entries(decisions).filter(([id]) => relevant(id));
 
   return (
     <div>
       {mobile ? (
         <>
-          <ProjectSelect value={scope} onChange={setScope} />
+          <FabHeader pose={pose}>
+            <ProjectSelect value={scope} onChange={setScope} />
+          </FabHeader>
           <div className="segments my-3">
             {Object.entries({ Decisions: waiting, Permissions: permissions, PRs: reviewable }).map(
               ([name, items]) => (
@@ -91,6 +105,7 @@ function Reviews({ href }: { href: string }) {
         </>
       ) : (
         <PageHeader
+          pose={pose}
           title="Reviews & approvals"
           description="Nothing merges without your approval. Tool permissions are listed separately — they are not integration approvals."
         />

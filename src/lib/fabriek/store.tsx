@@ -108,6 +108,8 @@ interface FabriekState {
   markChangesSeen: () => void;
   theme: ThemePref;
   setTheme: (t: ThemePref) => void;
+  fabPaused: boolean;
+  setFabPaused: (paused: boolean) => void;
   sim: SimState;
   setSim: (s: SimState) => void;
   project: string;
@@ -167,6 +169,7 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     });
   }
   const [theme, setThemeState] = useState<ThemePref>("system");
+  const [fabPaused, setFabPaused] = useState(false);
   const [sim, setSim] = useState<SimState>("live");
   const [project, setProject] = useState("all");
   const [agentSearch, setAgentSearch] = useState("");
@@ -508,6 +511,8 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     },
     theme,
     setTheme,
+    fabPaused,
+    setFabPaused,
     sim,
     setSim,
     project,

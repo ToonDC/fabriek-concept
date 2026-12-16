@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, StateBanner } from "@/components/fabriek/StateViews";
 import { JobsTable } from "@/components/fabriek/JobsTable";
 
 export const Route = createFileRoute("/jobs")({
@@ -23,18 +22,5 @@ export const Route = createFileRoute("/jobs")({
 });
 
 function Page() {
-  return (
-    <div>
-      <div className="max-[900px]:hidden">
-        <PageHeader
-          title="Jobs"
-          description="Every job on the line. Click a row to open its evidence, reviews and decisions."
-        />
-      </div>
-      <StateBanner />
-      <div className="min-[900px]:panel">
-        <JobsTable />
-      </div>
-    </div>
-  );
+  return <JobsTable />;
 }

@@ -64,36 +64,48 @@ function Page() {
     },
     { id: "about", label: "About", icon: Info, value: "Fabriek concept · v0.4.2" },
   ];
-  if (mobile && !options.some((o) => o.id === section))
+  const option = options.find((o) => o.id === section);
+  const header = (
+    <PageHeader
+      pose="idle"
+      title={mobile ? (option?.value ?? "Factory preferences") : "Settings"}
+      description={
+        mobile
+          ? option
+            ? undefined
+            : "Appearance, factory line and previews."
+          : "Factory line, appearance and prototype previews."
+      }
+    />
+  );
+  if (mobile && !option)
     return (
-      <div className="mobile-list">
-        {options.map(({ id, label, icon: Icon, value }) => (
-          <button
-            key={id}
-            onClick={() => navigate({ search: { section: id } })}
-            className="w-full flex items-center gap-3 p-4 text-left"
-          >
-            <span className="p-2 rounded-lg bg-accent text-primary">
-              <Icon size={20} />
-            </span>
-            <span className="min-w-0">
-              <strong className="block text-[15px]">{label}</strong>
-              <span className="text-sm text-muted-foreground">{value}</span>
-            </span>
-            <ChevronRight size={18} className="ml-auto text-muted-foreground" />
-          </button>
-        ))}
-      </div>
+      <>
+        {header}
+        <div className="mobile-list">
+          {options.map(({ id, label, icon: Icon, value }) => (
+            <button
+              key={id}
+              onClick={() => navigate({ search: { section: id } })}
+              className="w-full flex items-center gap-3 p-4 text-left"
+            >
+              <span className="p-2 rounded-lg bg-accent text-primary">
+                <Icon size={20} />
+              </span>
+              <span className="min-w-0">
+                <strong className="block text-[15px]">{label}</strong>
+                <span className="text-sm text-muted-foreground">{value}</span>
+              </span>
+              <ChevronRight size={18} className="ml-auto text-muted-foreground" />
+            </button>
+          ))}
+        </div>
+      </>
     );
 
   return (
     <div className="max-w-3xl">
-      {!mobile && (
-        <PageHeader
-          title="Settings"
-          description="Factory line, appearance and prototype previews."
-        />
-      )}
+      {header}
 
       <div className="space-y-5">
         {(!mobile || section === "appearance") && (

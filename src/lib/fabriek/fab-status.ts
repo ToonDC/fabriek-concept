@@ -1,15 +1,21 @@
-import type { useFabriek } from "./store";
+import type { Agent } from "./data";
+import type { PullRequest } from "./project-prs";
+import type { SimState, useFabriek } from "./store";
 
 type Snapshot = Pick<ReturnType<typeof useFabriek>, "sim" | "jobs" | "lines" | "isSnoozed">;
 
-// Use the full job list. A station selection or a previous project filter
-// must not change the meaning of either dashboard's summary.
-export function fabStatus({ sim, jobs, lines, isSnoozed }: Snapshot, projectId?: string) {
+export function simulationPose(sim: SimState) {
   if (sim === "disconnected") return "disconnected";
   if (sim === "stale") return "warning";
   if (sim === "loading") return "thinking";
   if (sim === "empty") return "welcome";
+  return undefined;
+}
 
+// The dashboards supply all jobs. Filtered lists supply just their displayed rows.
+export function fabStatus({ sim, jobs, lines, isSnoozed }: Snapshot, projectId?: string) {
+  const simulated = simulationPose(sim);
+  if (simulated) return simulated;
   const line = projectId ? lines[projectId] : undefined;
   if (line?.settings.paused) return "sleeping";
   if (line?.held) return "blocked";
@@ -34,3 +40,19 @@ export function fabStatus({ sim, jobs, lines, isSnoozed }: Snapshot, projectId?:
   if (active.some((j) => j.work === "running")) return "working";
   return active.length ? "waiting" : "idle";
 }
+
+export function runPose(runs: Agent[]) {
+  if (runs.some((r) => r.status === "unknown" || r.telemetry === "stale")) return "warning";
+  if (runs.some((r) => r.status === "waiting")) return "waiting";
+  return runs.some((r) => r.status === "working") ? "working" : "idle";
+}
+
+export function reviewPose(pr: PullRequest) {
+  if (pr.ci === "Failed") return "error";
+  if (pr.state === "Over size limit") return "blocked";
+  if (pr.ci === "Pending") return "working";
+  if (pr.state === "Ready to merge") return "happy";
+  return pr.state === "Draft" ? "waiting" : "attention";
+}
+
+export type FabPose = ReturnType<typeof fabStatus> | "happy" | "celebrating";

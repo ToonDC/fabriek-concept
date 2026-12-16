@@ -1,3 +1,8 @@
+import { Agents } from "@/components/fabriek/agents/Agents";
+import { JobsTable } from "@/components/fabriek/JobsTable";
+import { ReviewIDE } from "@/components/fabriek/ide/ReviewIDE";
+import { PlanningReview } from "@/components/fabriek/planning/PlanningReview";
+import { MascotMark } from "@/components/fabriek/Brand";
 import { FactoryFloor } from "@/components/fabriek/FactoryFloor";
 import { ProjectPortfolio } from "@/components/fabriek/ProjectPortfolio";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -130,4 +135,50 @@ it.each([390, 1280])("shows a single Fab on each dashboard at %i px", (width) =>
   expect(screen.getByRole("button", { name: "Floor agents" })).toBeVisible();
   expect(screen.getByRole("button", { name: /Pause Fab · attention/ })).toBeVisible();
   expect(document.querySelectorAll(".dashboard-fab")).toHaveLength(1);
+});
+
+it("uses the same Fab face in the navigation and browser tab", () => {
+  const view = render(<MascotMark />);
+  expect(view.container.querySelector("img")).toHaveAttribute("src", "/favicon.svg");
+});
+it.each([390, 1280])("follows the displayed jobs and agent runs at %i px", (width) => {
+  window.innerWidth = width;
+  const page = (child: React.ReactNode) => (
+    <FabriekProvider>
+      <TooltipProvider>{child}</TooltipProvider>
+      <Controls />
+    </FabriekProvider>
+  );
+  const view = render(page(<JobsTable />));
+  expect(imageSrc()).toBe("/fab/blocked.webp");
+  if (width === 390) {
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "FB-1042" } });
+    expect(imageSrc()).toBe("/fab/working.webp");
+    fireEvent.change(screen.getByLabelText("Search jobs"), { target: { value: "no results" } });
+    expect(imageSrc()).toBe("/fab/idle.webp");
+  }
+  view.rerender(page(<Agents selected={undefined} file="task.md" navigate={vi.fn()} />));
+  expect(imageSrc()).toBe("/fab/working.webp");
+  fireEvent.change(screen.getByLabelText("Filter runs"), { target: { value: "unknown" } });
+  expect(imageSrc()).toBe("/fab/warning.webp");
+  view.rerender(page(<Agents selected="forge" file="task.md" navigate={vi.fn()} />));
+  expect(imageSrc()).toBe("/fab/waiting.webp");
+  expect(document.querySelectorAll(".dashboard-fab")).toHaveLength(1);
+  click("Stale data");
+  expect(imageSrc()).toBe("/fab/warning-still.webp");
+});
+it("reacts to the reviewed PR and open planning discussions without duplicating Fab in embedded editors", () => {
+  const page = (child: React.ReactNode) => (
+    <FabriekProvider>
+      <TooltipProvider>{child}</TooltipProvider>
+    </FabriekProvider>
+  );
+  const view = render(page(<ReviewIDE prId="gh-482" onSelect={vi.fn()} />));
+  expect(imageSrc()).toBe("/fab/error.webp");
+  view.rerender(page(<ReviewIDE prId="gh-117" onSelect={vi.fn()} />));
+  expect(imageSrc()).toBe("/fab/attention.webp");
+  view.rerender(page(<PlanningReview />));
+  expect(imageSrc()).toBe("/fab/attention.webp");
+  view.rerender(page(<PlanningReview embeddedFile="spec.md" />));
+  expect(imageSrc()).toBeUndefined();
 });

@@ -384,12 +384,13 @@
 }
 .fab-header {
   position: relative;
-  min-height: calc(var(--fab-size) - var(--fab-drop) - 6px);
+  min-height: calc(var(--fab-size) - var(--fab-drop) + 8px);
   padding: 12px calc(var(--fab-size) + var(--fab-gutter)) 12px 16px;
   border-bottom: 1px solid var(--border);
 }
 .fab-summary .fab-header {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
 }
 .fab-ledge,
@@ -444,6 +445,10 @@ button.dashboard-fab:active img {
   .fab-compact > :first-child {
     flex: 1;
     min-width: min-content;
+    max-width: 100%;
+  }
+  .fab-compact > .min-w-0 {
+    min-width: 0;
   }
   .fab-compact .ui-button {
     padding-inline: 10px;
@@ -485,4 +490,50 @@ button.dashboard-fab:active img {
   .fab-compact .ui-button svg {
     display: none;
   }
+}
+
+/* Shorter headers give the content and controls more room in focused views. */
+.fab-view {
+  --fab-size: 112px;
+  --fab-drop: 26px;
+}
+.fab-view.fab-dense {
+  --fab-size: 90px;
+  --fab-drop: 21px;
+  --fab-gutter: 6px;
+  margin-bottom: 0;
+}
+@media (width < 900px) {
+  .fab-header {
+    min-height: calc(var(--fab-size) - var(--fab-drop) + 6px);
+  }
+  .fab-view h1 {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .fab-view p {
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .fab-view {
+    --fab-size: 82px;
+    --fab-drop: 19px;
+  }
+  .fab-view.fab-dense {
+    --fab-size: 76px;
+    --fab-drop: 18px;
+    --fab-gutter: 3px;
+  }
+}
+
+.fab-view.fab-planning {
+  flex: 1 1 min(100%, 30rem);
+  margin-bottom: 0;
+}
+.fab-view.fab-inset {
+  border: 0;
+  box-shadow: none;
+}
+.fab-inset .fab-ledge {
+  border-radius: 0;
 }

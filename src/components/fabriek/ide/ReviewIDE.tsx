@@ -1,3 +1,5 @@
+import { FabHeader } from "../DashboardFab";
+import { reviewPose } from "@/lib/fabriek/fab-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
@@ -304,6 +306,38 @@ function Workspace({ pr }: { pr: PullRequest }) {
     setComparison(pr.id, { path: next.path, commits });
     document.getElementById("file-bar")?.scrollIntoView?.({ block: "nearest" });
   }
+  const controls = (
+    <div className="ide-controls flex items-center gap-2 flex-wrap max-[900px]:gap-1 max-[900px]:border-b max-[900px]:px-3 max-[900px]:py-2">
+      {pr.state !== "Draft" && (
+        <Button size="sm" onClick={() => openPR(pr.id)}>
+          <GitPullRequest />
+          {mobile ? "Review" : "Review full PR"}
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="outline"
+        aria-pressed={mobile ? panel === "commits" : showInspector}
+        aria-label="Toggle commits and files"
+        title="Toggle commits and files"
+        onClick={() => (mobile ? setPanel("commits") : setInspector(!showInspector))}
+      >
+        <PanelRight />
+        <span className="lg:hidden">Commits & files</span>
+      </Button>
+      {mobile && (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="PR comments"
+          onClick={() => setPanel("threads")}
+        >
+          <MessageSquare />
+          {pr.comments.length}
+        </Button>
+      )}
+    </div>
+  );
   const threads = (
     <Threads
       pr={pr}
@@ -317,82 +351,56 @@ function Workspace({ pr }: { pr: PullRequest }) {
   );
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 max-[900px]:px-3 max-[900px]:py-2 max-[900px]:gap-1">
-        <div className="min-w-0 max-[900px]:w-full">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {!mobile && (
-              <strong className="text-primary">
-                {projectName(pr.project)} · {pr.ref}
-              </strong>
-            )}
-            <span>{pr.state}</span>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1",
-                pr.ci === "Failed"
-                  ? "text-danger"
-                  : pr.ci === "Pending"
-                    ? "text-warning"
-                    : "text-success",
+      <FabHeader pose={reviewPose(pr)} className="fab-dense fab-inset shrink-0">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {!mobile && (
+                <strong className="text-primary">
+                  {projectName(pr.project)} · {pr.ref}
+                </strong>
               )}
-            >
-              <CI className="size-3.5" />
-              CI {pr.ci.toLowerCase()}
-            </span>
-          </div>
-          <h1 className="my-1 text-lg font-semibold leading-snug">
-            {mobile ? (
-              <button
-                className="text-left w-full flex items-center justify-between gap-2"
-                aria-expanded={details}
-                onClick={() => setDetails(!details)}
+              <span>{pr.state}</span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1",
+                  pr.ci === "Failed"
+                    ? "text-danger"
+                    : pr.ci === "Pending"
+                      ? "text-warning"
+                      : "text-success",
+                )}
               >
-                {pr.title}
-                <ChevronRight size={18} className={cn("shrink-0", details && "rotate-90")} />
-              </button>
-            ) : (
-              pr.title
-            )}
-          </h1>
-          {(!mobile || details) && (
-            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-              <GitBranch className="size-3.5" />
-              main <ArrowLeft className="size-3.5" />
-              <span className="break-all text-primary">{tree.branch}</span>
+                <CI className="size-3.5" />
+                CI {pr.ci.toLowerCase()}
+              </span>
             </div>
-          )}
+            <h1 className="my-1 text-lg font-semibold leading-snug">
+              {mobile ? (
+                <button
+                  className="text-left w-full flex items-center justify-between gap-2"
+                  aria-expanded={details}
+                  onClick={() => setDetails(!details)}
+                >
+                  {pr.title}
+                  <ChevronRight size={18} className={cn("shrink-0", details && "rotate-90")} />
+                </button>
+              ) : (
+                pr.title
+              )}
+            </h1>
+            {(!mobile || details) && (
+              <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+                <GitBranch className="size-3.5" />
+                main <ArrowLeft className="size-3.5" />
+                <span className="break-all text-primary">{tree.branch}</span>
+              </div>
+            )}
+          </div>
+          {!mobile && controls}
         </div>
-        <div className="ide-controls flex items-center gap-2 flex-wrap max-[900px]:gap-1">
-          {pr.state !== "Draft" && (
-            <Button size="sm" onClick={() => openPR(pr.id)}>
-              <GitPullRequest />
-              {mobile ? "Review" : "Review full PR"}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={mobile ? panel === "commits" : showInspector}
-            aria-label="Toggle commits and files"
-            title="Toggle commits and files"
-            onClick={() => (mobile ? setPanel("commits") : setInspector(!showInspector))}
-          >
-            <PanelRight />
-            <span className="lg:hidden">Commits & files</span>
-          </Button>
-          {mobile && (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label="PR comments"
-              onClick={() => setPanel("threads")}
-            >
-              <MessageSquare />
-              {pr.comments.length}
-            </Button>
-          )}
-        </div>
-      </div>
+      </FabHeader>
+      {mobile && controls}
       <div
         className={cn(
           "grid min-h-0 flex-1 grid-cols-1 lg:grid-rows-1",
@@ -552,10 +560,23 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
     setActivePR?.(pr?.id);
     return () => setActivePR?.(undefined);
   }, [pr?.id, setActivePR]);
-  if (sim === "loading") return <LoadingRows />;
+  if (sim === "loading")
+    return (
+      <>
+        <FabHeader pose="thinking">
+          <strong>Review IDE</strong>
+        </FabHeader>
+        <LoadingRows />
+      </>
+    );
   return (
     <>
       <StateBanner />
+      {!pr && (
+        <FabHeader pose={missing ? "warning" : "idle"}>
+          <strong>Review IDE</strong>
+        </FabHeader>
+      )}
       {mobile && pr && (
         <div className="flex min-w-0 gap-2 mb-2">
           <select

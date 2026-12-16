@@ -1,3 +1,4 @@
+import { DashboardFab } from "@/components/fabriek/DashboardFab";
 import { Agents } from "@/components/fabriek/agents/Agents";
 import { expect, it, afterEach, vi } from "vitest";
 import { JobDetail } from "@/components/fabriek/JobDetail";
@@ -106,11 +107,15 @@ it("confirms before clearing the current chat draft", () => {
     },
   );
   render(
-    <FactoryChatProvider>
-      <FactoryChatSurface />
-    </FactoryChatProvider>,
+    <FabriekProvider>
+      <FactoryChatProvider>
+        <FactoryChatSurface />
+      </FactoryChatProvider>
+    </FabriekProvider>,
   );
+  expect(screen.getByRole("button", { name: /Pause Fab · welcome/ })).toBeVisible();
   fireEvent.click(screen.getByText("Summarize project progress"));
+  expect(screen.getByRole("button", { name: /Pause Fab · waiting/ })).toBeVisible();
   fireEvent.click(screen.getByLabelText("New conversation"));
   fireEvent.click(screen.getByText("Keep conversation"));
   expect(screen.getByLabelText("Message the factory")).toHaveValue("Summarize project progress");
@@ -122,10 +127,21 @@ it("keeps Undo inside the attention dialog after a row disappears", () => {
     <FabriekProvider>
       <MobileNavigation>
         <MobileAttention />
+        <div data-testid="underlay">
+          <DashboardFab />
+        </div>
       </MobileNavigation>
     </FabriekProvider>,
   );
   fireEvent.click(screen.getByLabelText(/Needs your attention, 10/));
+  fireEvent.click(screen.getByRole("button", { name: /Pause Fab · attention/ }));
+  expect(screen.getByTestId("underlay").querySelector("img")).toHaveAttribute(
+    "src",
+    "/fab/blocked-still.webp",
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Waiting \d/ }));
+  expect(screen.getByRole("button", { name: /Resume Fab · waiting/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Actionable \d/ }));
   expect(screen.getAllByText("CI failed").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Blocked").length).toBeGreaterThan(0);
   fireEvent.click(screen.getByLabelText(/Snooze Migrate settings/));

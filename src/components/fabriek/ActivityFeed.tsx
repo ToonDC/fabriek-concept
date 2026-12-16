@@ -1,3 +1,4 @@
+import { FabHeader } from "./DashboardFab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   useMobileNavigation,
@@ -120,7 +121,9 @@ function GroupedActivity() {
   }
   return (
     <div className="space-y-3">
-      <ProjectSelect value={scope} onChange={setScope} />
+      <FabHeader pose={groups.size ? "working" : "idle"}>
+        <ProjectSelect value={scope} onChange={setScope} />
+      </FabHeader>
       {!groups.size && <EmptyState title="No activity yet" />}
       {Array.from(groups, ([key, events]) => {
         const job = jobs.find((j) => j.id === key);

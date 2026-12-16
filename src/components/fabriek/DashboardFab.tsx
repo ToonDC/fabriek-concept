@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFabriek } from "@/lib/fabriek/store";
-import { fabStatus } from "@/lib/fabriek/fab-status";
-import { useScreenState } from "./mobile-navigation";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { fabStatus, simulationPose, type FabPose } from "@/lib/fabriek/fab-status";
 
 const preference = "(prefers-reduced-motion: reduce)";
 function subscribe(listener: () => void) {
@@ -47,13 +48,38 @@ export function DashboardFab({ projectId }: { projectId?: string }) {
   const store = useFabriek();
   const status = fabStatus(store, projectId);
   const reaction = useReaction(projectId);
-  const [paused, setPaused] = useScreenState("fab.paused", false);
+  const held = projectId && store.lines[projectId]?.held;
+  return <FabImage pose={status} reaction={held ? undefined : reaction} />;
+}
+
+// One shared position and pause control for screen-specific summaries.
+export function FabHeader({
+  pose,
+  children,
+  className,
+}: {
+  pose: FabPose;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("panel fab-summary fab-view", className)}>
+      <div className="fab-header">
+        {children}
+        <FabImage pose={pose} />
+      </div>
+      <div className="factory-grid fab-ledge" aria-hidden="true" />
+    </div>
+  );
+}
+
+function FabImage({ pose, reaction }: { pose: FabPose; reaction?: FabPose | undefined }) {
+  const { sim, fabPaused: paused, setFabPaused: setPaused } = useFabriek();
   const still =
     useSyncExternalStore(subscribe, reduced, () => true) ||
-    store.sim === "stale" ||
-    store.sim === "disconnected";
-  const held = projectId && store.lines[projectId]?.held;
-  const state = store.sim === "live" && reaction && !held && !paused && !still ? reaction : status;
+    sim === "stale" ||
+    sim === "disconnected";
+  const state = simulationPose(sim) ?? (reaction && !paused && !still ? reaction : pose);
   const src = "/fab/" + state + (paused || still ? "-still" : "") + ".webp";
   const label = "Fab · " + state;
   if (still)

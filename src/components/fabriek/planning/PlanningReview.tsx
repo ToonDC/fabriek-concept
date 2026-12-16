@@ -1,3 +1,4 @@
+import { FabHeader } from "../DashboardFab";
 import { type Ref, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -86,9 +87,68 @@ export function PlanningReview({
       activeId={focus?.threadId}
     />
   );
-  if (sim === "loading") return <LoadingRows />;
-  if (!job || sim === "empty")
-    return <div className="panel p-8 text-center text-sm">No planning documents available.</div>;
+  if (sim === "loading" || !job || sim === "empty")
+    return (
+      <>
+        {!embeddedFile && (
+          <FabHeader pose="idle">
+            <strong>Planning review</strong>
+          </FabHeader>
+        )}
+        {sim === "loading" ? (
+          <LoadingRows />
+        ) : (
+          <div className="panel p-8 text-center text-sm">No planning documents available.</div>
+        )}
+      </>
+    );
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&_svg]:hidden">
+      <Button
+        variant="outline"
+        size="sm"
+        className="gap-1 px-2 min-[900px]:hidden"
+        onClick={() => {
+          setPanel(true);
+        }}
+      >
+        <MessageSquare />
+        Threads ({count})
+      </Button>
+      <label className="flex items-center gap-1 rounded-md border bg-card px-1 text-xs sm:px-2">
+        <History className="size-4 text-muted-foreground" />
+        <select
+          aria-label="View revision"
+          className="h-8 cursor-pointer bg-card font-medium"
+          value={version}
+          onChange={(e) => changeVersion(file, Number(e.target.value))}
+        >
+          {versions
+            .map((r, i) => (
+              <option key={i} value={i + 1}>
+                v{i + 1}
+                {mobile
+                  ? null
+                  : i === versions.length - 1
+                    ? " · Latest"
+                    : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
+              </option>
+            ))
+            .reverse()}
+        </select>
+      </label>
+      {version === versions.length ? (
+        <Button size="sm" className="gap-1 px-2" onClick={() => revise({})}>
+          <Plus />
+          New revision
+        </Button>
+      ) : (
+        <Button size="sm" onClick={() => changeVersion(file, versions.length)}>
+          View latest
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div ref={container} className="mx-auto max-w-[1480px] pb-10">
       {!embeddedFile && <StateBanner />}
@@ -96,76 +156,37 @@ export function PlanningReview({
         {embeddedFile ? (
           <h2 className="text-lg font-semibold">Edit &amp; review</h2>
         ) : (
-          <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Link
-                to="/projects/$projectId"
-                params={{ projectId: job.project }}
-                search={{}}
-                className="relative max-[900px]:after:absolute max-[900px]:after:inset-x-0 max-[900px]:after:-inset-y-3.5 hover:underline"
-              >
-                {projectName(job.project)}
-              </Link>
-              <ChevronRight className="size-3" />
-              <span className="font-mono">{job.id}</span>
-              <ChevronRight className="size-3" />
-              Planning
+          <FabHeader pose={count ? "attention" : "idle"} className="fab-planning">
+            <div className="flex flex-wrap items-center gap-3 justify-between">
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <Link
+                    to="/projects/$projectId"
+                    params={{ projectId: job.project }}
+                    search={{}}
+                    className="relative max-[900px]:after:absolute max-[900px]:after:inset-x-0 max-[900px]:after:-inset-y-3.5 hover:underline"
+                  >
+                    {projectName(job.project)}
+                  </Link>
+                  <ChevronRight className="size-3" />
+                  <span className="font-mono">{job.id}</span>
+                  <ChevronRight className="size-3" />
+                  Planning
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="max-[900px]:hidden text-2xl font-bold tracking-tight">
+                    Planning review
+                  </h1>
+                  <span className="max-[900px]:font-semibold max-[900px]:text-foreground text-sm text-muted-foreground">
+                    {job.title}
+                  </span>
+                </div>
+              </div>
+              {!mobile && controls}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="max-[900px]:hidden text-2xl font-bold tracking-tight">
-                Planning review
-              </h1>
-              <span className="max-[900px]:font-semibold max-[900px]:text-foreground text-sm text-muted-foreground">
-                {job.title}
-              </span>
-            </div>
-          </div>
+          </FabHeader>
         )}
-        <div className="flex flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&_svg]:hidden">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1 px-2 min-[900px]:hidden"
-            onClick={() => {
-              setPanel(true);
-            }}
-          >
-            <MessageSquare />
-            Threads ({count})
-          </Button>
-          <label className="flex items-center gap-1 rounded-md border bg-card px-1 text-xs sm:px-2">
-            <History className="size-4 text-muted-foreground" />
-            <select
-              aria-label="View revision"
-              className="h-8 cursor-pointer bg-card font-medium"
-              value={version}
-              onChange={(e) => changeVersion(file, Number(e.target.value))}
-            >
-              {versions
-                .map((r, i) => (
-                  <option key={i} value={i + 1}>
-                    v{i + 1}
-                    {mobile
-                      ? null
-                      : i === versions.length - 1
-                        ? " · Latest"
-                        : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
-                  </option>
-                ))
-                .reverse()}
-            </select>
-          </label>
-          {version === versions.length ? (
-            <Button size="sm" className="gap-1 px-2" onClick={() => revise({})}>
-              <Plus />
-              New revision
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => changeVersion(file, versions.length)}>
-              View latest
-            </Button>
-          )}
-        </div>
+        {(mobile || embeddedFile) && controls}
       </div>
       <div className="grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px]">
         <div className="panel min-w-0">

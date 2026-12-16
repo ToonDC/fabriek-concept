@@ -3,6 +3,7 @@ export function renderErrorPage(): string {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" href="/favicon.svg" />
     <title>This page didn't load</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <style>
@@ -18,6 +19,7 @@ export function renderErrorPage(): string {
   </head>
   <body>
     <div class="card">
+      <img src="/fab/error-still.webp" alt="" width="144" height="144" />
       <h1>This page didn't load</h1>
       <p>Something went wrong on our end. You can try refreshing or head back home.</p>
       <div class="actions">

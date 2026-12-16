@@ -1,3 +1,4 @@
+import { FabHeader } from "./DashboardFab";
 import { Bell, ChevronRight, CircleAlert } from "lucide-react";
 import { useState, useRef } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
@@ -62,22 +63,35 @@ export function MobileAttention() {
         <SheetHeader>
           <SheetTitle>Needs your attention</SheetTitle>
         </SheetHeader>
-        <div className="flex items-center justify-between px-4 py-2 gap-3 text-xs text-muted-foreground">
-          <span>{total} actionable across all projects</span>
-          <select
-            aria-label="Source"
-            className="mobile-select max-w-[42%]"
-            value={source}
-            onChange={(e) => {
-              scroll.current = 0;
-              setSource(e.target.value);
-            }}
-          >
-            {["All sources", "Fabriek", "herdr", "GitHub"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </div>
+        <FabHeader
+          className="mx-3 mt-3 shrink-0"
+          pose={
+            !groups.size
+              ? "idle"
+              : section === "Snoozed"
+                ? "sleeping"
+                : section === "Waiting"
+                  ? "waiting"
+                  : "attention"
+          }
+        >
+          <div className="grid gap-1 text-xs text-muted-foreground">
+            <span>{total} actionable across all projects</span>
+            <select
+              aria-label="Source"
+              className="mobile-select"
+              value={source}
+              onChange={(e) => {
+                scroll.current = 0;
+                setSource(e.target.value);
+              }}
+            >
+              {["All sources", "Fabriek", "herdr", "GitHub"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+        </FabHeader>
         <div className="segments mx-3 mb-2">
           {lanes.map((l) => (
             <button

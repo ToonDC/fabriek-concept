@@ -277,8 +277,10 @@
   .chat-page:has(textarea:focus) {
     height: calc(var(--view-height, 100dvh) - var(--head) - var(--safe-bottom));
   }
-  .chat-page section > header {
-    padding-block: 5px;
+  .chat-page .fab-view {
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
   }
   .chat-page section > div:last-child {
     padding: 8px 12px;
@@ -288,10 +290,14 @@
     min-height: 44px;
   }
   @media (max-height: 500px) {
-    .chat-page section > header {
-      padding-block: 0;
+    .chat-page .fab-view.fab-dense {
+      --fab-size: 58px;
+      --fab-drop: 14px;
     }
-    .chat-page section > header p {
+    .chat-page .fab-header {
+      padding-block: 2px;
+    }
+    .chat-page .fab-header p {
       display: none;
     }
     .chat-page textarea {
@@ -362,12 +368,6 @@
 @media (width < 900px) {
   .agent-heading {
     margin-bottom: 12px;
-  }
-  .agent-heading > div:first-child {
-    margin-bottom: 8px;
-  }
-  .agent-heading > div:first-child > div:first-child {
-    display: none;
   }
 }
 

@@ -1,3 +1,5 @@
+import { FabHeader } from "../DashboardFab";
+import { runPose } from "@/lib/fabriek/fab-status";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScreenState, useProjectScope, ProjectSelect } from "../mobile-navigation";
 import { Input } from "@/components/ui/input";
@@ -78,10 +80,20 @@ function DefinitionList({
   );
 }
 
-function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
+function Runs({
+  runs,
+  shown,
+  filter,
+  setFilter,
+  navigate,
+}: {
+  runs: Agent[];
+  shown: Agent[];
+  filter: string;
+  setFilter: (value: string) => void;
+  navigate: Navigate;
+}) {
   const { projectName, openJob, jobs } = useFabriek();
-  const [filter, setFilter] = useScreenState("runs.filter", "working");
-  const shown = runs.filter((run) => filter === "all" || run.status === filter);
   return (
     <section className="panel min-w-0 self-start">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
@@ -237,31 +249,64 @@ export function Agents({
         ? agentDefinitions.find((d) => d.id === selected)
         : (items.find((d) => d.id === selected) ?? items[0])
       : undefined;
+  const [filter, setFilter] = useScreenState("runs.filter", "working");
+  const shown = runs.filter((run) => filter === "all" || run.status === filter);
+  const relatedRuns =
+    active && sim !== "empty" ? observed.filter((r) => definitionId(r.id) === active.id) : [];
+  const pose = selected
+    ? active
+      ? runPose(relatedRuns)
+      : "warning"
+    : mobile && definitions
+      ? "idle"
+      : runPose(shown);
+  const runList = (
+    <Runs runs={runs} shown={shown} filter={filter} setFilter={setFilter} navigate={navigate} />
+  );
+  const newAgent = <NewAgent onCreated={(id) => navigate(id, "task.md")} />;
+  const picker = active && (
+    <select
+      aria-label="Agent definition"
+      className="w-full rounded-md border bg-card p-3 text-sm lg:hidden"
+      value={active.id}
+      onChange={(e) => navigate(e.target.value)}
+    >
+      {(mobile && !items.includes(active) ? [active, ...items] : items).map((d) => (
+        <option key={d.id} value={d.id}>
+          {d.name} · {d.role}
+        </option>
+      ))}
+    </select>
+  );
   return (
     <div className="mx-auto max-w-[1480px] pb-10">
-      <div className={cn("agent-heading", mobile && selected && "hidden")}>
-        <PageHeader
-          title="Agents"
-          description={
-            selected
-              ? "Review the instructions shared by each agent’s runs. Changes stay in this session."
-              : "Track current work and inspect the definitions behind each run."
-          }
-          actions={
-            <div className="flex flex-wrap max-[900px]:w-full items-center gap-2">
-              {mobile ? (
-                <div className="segments flex-1">
-                  {["Runs", "Definitions"].map((label, i) => (
-                    <button
-                      key={label}
-                      aria-pressed={definitions === !!i}
-                      onClick={() => setDefinitions(!!i)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
+      <div className="agent-heading">
+        {mobile ? (
+          <FabHeader pose={pose}>
+            {selected ? (
+              picker || <strong>Agent unavailable</strong>
+            ) : (
+              <div className="fab-compact flex items-center justify-between gap-2">
+                <strong className="text-sm">
+                  {definitions
+                    ? items.length + " definitions"
+                    : shown.length + (shown.length === 1 ? " run" : " runs")}
+                </strong>
+                {newAgent}
+              </div>
+            )}
+          </FabHeader>
+        ) : (
+          <PageHeader
+            pose={pose}
+            title="Agents"
+            description={
+              selected
+                ? "Review the instructions shared by each agent’s runs. Changes stay in this session."
+                : "Track current work and inspect the definitions behind each run."
+            }
+            actions={
+              <div className="flex flex-wrap max-[900px]:w-full items-center gap-2">
                 <div className="flex rounded-lg border bg-muted p-1">
                   {[
                     { id: undefined, label: "Runs", icon: Activity },
@@ -284,25 +329,38 @@ export function Agents({
                     </button>
                   ))}
                 </div>
-              )}
-              <NewAgent onCreated={(id) => navigate(id, "task.md")} />
-            </div>
-          }
-        />
-        {mobile && (
-          <div className="grid gap-2 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <Input
-              className="min-w-0 bg-card h-11"
-              type="search"
-              aria-label="Search runs and definitions"
-              placeholder="Search agents…"
-              value={search}
-              onChange={(e) => setAgentSearch(e.target.value)}
-            />
-            <ProjectSelect value={project} onChange={setScope} />
-          </div>
+                {newAgent}
+              </div>
+            }
+          />
         )}
-      </div>{" "}
+        {mobile && !selected && (
+          <>
+            <div className="segments mb-2">
+              {["Runs", "Definitions"].map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={definitions === !!i}
+                  onClick={() => setDefinitions(!!i)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="grid gap-2 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+              <Input
+                className="min-w-0 bg-card h-11"
+                type="search"
+                aria-label="Search runs and definitions"
+                placeholder="Search agents…"
+                value={search}
+                onChange={(e) => setAgentSearch(e.target.value)}
+              />
+              <ProjectSelect value={project} onChange={setScope} />
+            </div>
+          </>
+        )}
+      </div>
       <StateBanner />
       {sim === "loading" ? (
         <LoadingRows />
@@ -310,23 +368,12 @@ export function Agents({
         active ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
             <DefinitionList items={items} compact selected={active.id} navigate={navigate} />
-            <select
-              aria-label="Agent definition"
-              className="w-full rounded-md border bg-card p-3 text-sm lg:hidden"
-              value={active.id}
-              onChange={(e) => navigate(e.target.value)}
-            >
-              {(mobile && !items.includes(active) ? [active, ...items] : items).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} · {d.role}
-                </option>
-              ))}
-            </select>
+            {!mobile && picker}
             <DefinitionWorkspace
               key={active.id + file}
               definition={active}
               file={file}
-              runs={sim === "empty" ? [] : observed.filter((r) => definitionId(r.id) === active.id)}
+              runs={relatedRuns}
               changeFile={(name) => navigate(active.id, name)}
             />
           </div>
@@ -347,11 +394,11 @@ export function Agents({
         definitions ? (
           <DefinitionList items={items} compact={false} navigate={navigate} />
         ) : (
-          <Runs runs={runs} navigate={navigate} />
+          runList
         )
       ) : (
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]">
-          <Runs runs={runs} navigate={navigate} />
+          {runList}
           <DefinitionList items={items} compact={false} navigate={navigate} />
         </div>
       )}
