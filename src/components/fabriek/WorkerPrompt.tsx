@@ -21,7 +21,7 @@ export function WorkerPrompt() {
         if (!v) closeWorker();
       }}
     >
-      <DialogContent>
+      <DialogContent className="worker">
         <p className="text-xs text-muted-foreground">
           herdr · {worker.context} · {worker.ref}
         </p>
@@ -30,7 +30,7 @@ export function WorkerPrompt() {
         <p className="text-xs text-muted-foreground">
           This is a sample worker. No commands will run.
         </p>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="mobile-actions flex flex-wrap items-center justify-end gap-2">
           <SnoozeControl id={worker.id} title={worker.title} />
           {worker.kind === "herdr-blocked" ? (
             <>

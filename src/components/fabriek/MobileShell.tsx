@@ -1,3 +1,4 @@
+import { MobileAttention } from "./MobileAttention";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -45,6 +46,7 @@ export function MobileShell({ items }: { items: typeof nav }) {
           </button>
         )}
         <span className="font-display font-bold text-lg leading-tight">{title}</span>
+        <MobileAttention />
       </header>
       <nav className="mobile-tabs" aria-label="Main">
         {tabs.map(({ label, to, icon: Icon }) => (

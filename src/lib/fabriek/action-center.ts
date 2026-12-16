@@ -165,3 +165,8 @@ export function buildQueue(
   }
   return items.sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id));
 }
+
+export function attentionCount(items: ActionItem[]) {
+  return new Set(items.filter((item) => item.lane !== "Waiting on others").map((item) => item.id))
+    .size;
+}

@@ -99,7 +99,7 @@
     flex-direction: column;
     position: fixed;
     inset: var(--view-top, 0px) 0 auto;
-    translate: none;
+    translate: 0 0 !important;
     transform: none;
     width: 100%;
     max-width: none;
@@ -195,5 +195,38 @@
     .mobile-actions {
       position: static;
     }
+  }
+}
+@media (width < 900px) {
+  .segments {
+    display: flex;
+    align-items: stretch;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+  }
+  .segments > button {
+    flex: auto;
+    min-height: 42px;
+    padding: 4px 3px;
+    border-radius: 8px;
+    font-size: 0.81rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .segments > button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--primary);
+    box-shadow: 0 1px 4px #142b2520;
+  }
+  .mobile-panel.worker > p {
+    padding: 16px;
+  }
+  .mobile-panel.worker > h2 {
+    padding: 0 16px;
+  }
+  .mobile-panel .mobile-actions > div {
+    flex: 1;
   }
 }

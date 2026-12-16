@@ -6,3 +6,25 @@ it("provides an in-app parent for embedded deep links", () => {
   expect(parentRoute("/settings?section=appearance")).toBe("/settings");
   expect(parentRoute("/jobs")).toBe("/");
 });
+
+import { act, renderHook, render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+import { FabriekProvider, useFabriek } from "@/lib/fabriek/store";
+import { attentionCount } from "@/lib/fabriek/action-center";
+afterEach(() => {
+  cleanup();
+  window.innerWidth = 1024;
+});
+it("counts unique actionable items and restores waiting items quietly", () => {
+  const { result } = renderHook(useFabriek, { wrapper: FabriekProvider });
+  const queue = result.current.queue;
+  expect(attentionCount(queue)).toBe(10);
+  expect(attentionCount(queue.slice(1))).toBe(9);
+  expect(attentionCount([...queue, ...queue])).toBe(10);
+  const waiting = queue.find((i) => i.lane === "Waiting on others")!;
+  act(() => result.current.snooze(waiting.id, "hour"));
+  expect(attentionCount(result.current.queue)).toBe(10);
+  act(() => result.current.wake(waiting.id));
+  expect(attentionCount(result.current.queue)).toBe(10);
+  expect(attentionCount([])).toBe(0);
+});

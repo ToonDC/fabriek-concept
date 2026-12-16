@@ -1,3 +1,17 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogHeader,
+  DialogTitle,
+  DialogClose,
+} from "@/components/ui/dialog";
+const modes = [
+  ["hour", "For one hour"],
+  ["tomorrow", "Until tomorrow at 9 AM"],
+  ["change", "Until status changes"],
+] as const;
 import { AlarmClock, FlaskConical } from "lucide-react";
 import { toast } from "sonner";
 import { useFabriek } from "@/lib/fabriek/store";
@@ -20,11 +34,44 @@ export function SnoozeControl({
   compact?: boolean;
 }) {
   const { snooze, isSnoozed, wake } = useFabriek();
+  const mobile = useIsMobile();
+  function choose([mode, label]: (typeof modes)[number]) {
+    snooze(id, mode);
+    toast("Snoozed", { description: label, action: { label: "Undo", onClick: () => wake(id) } });
+  }
   if (isSnoozed(id))
     return (
       <Button size="sm" variant="outline" onClick={() => wake(id)}>
         Bring back now
       </Button>
+    );
+  if (mobile)
+    return (
+      <Dialog>
+        <DialogTrigger
+          className="flex items-center gap-1 min-h-11 text-xs"
+          aria-label={`Snooze ${title}`}
+        >
+          <AlarmClock size={16} /> Snooze
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Snooze</DialogTitle>
+          </DialogHeader>
+          <p className="p-4 text-sm">{title}</p>
+          <div className="mobile-list mx-4">
+            {modes.map((option) => (
+              <DialogClose
+                className="block p-4 w-full text-left text-sm"
+                key={option[0]}
+                onClick={() => choose(option)}
+              >
+                {option[1]}
+              </DialogClose>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     );
   return (
     <DropdownMenu>
@@ -41,24 +88,9 @@ export function SnoozeControl({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {(
-          [
-            ["hour", "For one hour"],
-            ["tomorrow", "Until tomorrow at 9 AM"],
-            ["change", "Until status changes"],
-          ] as const
-        ).map(([mode, label]) => (
-          <DropdownMenuItem
-            key={mode}
-            onSelect={() => {
-              snooze(id, mode);
-              toast("Snoozed", {
-                description: label,
-                action: { label: "Undo", onClick: () => wake(id) },
-              });
-            }}
-          >
-            {label}
+        {modes.map((option) => (
+          <DropdownMenuItem key={option[0]} onSelect={() => choose(option)}>
+            {option[1]}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
