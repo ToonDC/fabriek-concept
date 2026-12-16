@@ -1,3 +1,8 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
+import { ProjectSelect, useScreenState } from "../mobile-navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -31,7 +36,7 @@ function PullRequests({ prs, prId, onSelect }: Selection & { prs: PullRequest[] 
     <>
       <nav
         aria-label="Pull requests"
-        className="hidden min-h-0 flex-col border-r bg-muted/25 md:flex"
+        className="hidden min-h-0 flex-col border-r bg-muted/25 min-[900px]:flex"
       >
         <h2 className="flex items-center gap-2 border-b px-4 py-4 text-sm font-semibold">
           <GitPullRequest className="size-4 text-primary" />
@@ -89,7 +94,7 @@ function PullRequests({ prs, prId, onSelect }: Selection & { prs: PullRequest[] 
         </p>
       </nav>
       <select
-        className="w-full min-w-0 border-b bg-muted p-3 text-sm md:hidden"
+        className="w-full min-w-0 border-b bg-muted p-3 text-sm min-[900px]:hidden"
         aria-label="Choose pull request"
         value={prId}
         onChange={(e) => onSelect(e.target.value)}
@@ -109,7 +114,9 @@ function Inspector({
   files,
   active,
   reset,
+  done,
 }: {
+  done?: () => void;
   reset: () => void;
   pr: PullRequest;
   files: FileChange[];
@@ -187,6 +194,7 @@ function Inspector({
           onClick={() => {
             if (file !== active) reset();
             setComparison(pr.id, { ...current, path: file.path });
+            done?.();
           }}
           aria-pressed={file === active}
           className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted aria-pressed:bg-accent/70"
@@ -223,7 +231,7 @@ function Threads({
           </span>
         )}
       </summary>
-      <div className="max-h-[22dvh] divide-y overflow-y-auto">
+      <div className="min-[900px]:max-h-[22dvh] divide-y overflow-y-auto">
         {(resolved || pr.resolvedComments.length > 0) && (
           <button
             className="px-4 py-2 text-xs font-semibold text-primary hover:underline"
@@ -281,6 +289,8 @@ function Threads({
 
 function Workspace({ pr }: { pr: PullRequest }) {
   const { projectName, openPR, comparisons, setComparison } = useFabriek();
+  const mobile = useIsMobile();
+  const [panel, setPanel] = useState<"commits" | "threads" | null>(null);
   const [showInspector, setInspector] = useState(true);
   const [focus, select] = useState<CodeFocus | null>(null);
   const tree = worktrees[pr.id]!;
@@ -291,6 +301,25 @@ function Workspace({ pr }: { pr: PullRequest }) {
   const files = current ? changesFor(tree, current.commits) : pr.files;
   const file = files.find((f) => f.path === current?.path) ?? files[0];
   const CI = pr.ci === "Failed" ? CircleAlert : pr.ci === "Pending" ? Clock3 : CheckCircle2;
+  const position = file ? files.indexOf(file) : -1;
+  function step(delta: number) {
+    const next = files[position + delta];
+    if (!next) return;
+    select(null);
+    setComparison(pr.id, { path: next.path, commits });
+    document.getElementById("file-bar")?.scrollIntoView?.({ block: "nearest" });
+  }
+  const threads = (
+    <Threads
+      pr={pr}
+      expanded={mobile || !focus}
+      jump={(t) => {
+        setComparison(pr.id, { path: t.path, commits: t.commits });
+        setPanel(null);
+        select(threadFocus(t));
+      }}
+    />
+  );
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
@@ -321,24 +350,35 @@ function Workspace({ pr }: { pr: PullRequest }) {
             <span className="break-all text-primary">{tree.branch}</span>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {pr.state !== "Draft" && (
             <Button size="sm" onClick={() => openPR(pr.id)}>
               <GitPullRequest />
-              Review full PR
+              {mobile ? "Review" : "Review full PR"}
             </Button>
           )}
           <Button
             size="sm"
             variant="outline"
-            aria-pressed={showInspector}
+            aria-pressed={mobile ? panel === "commits" : showInspector}
             aria-label="Toggle commits and files"
             title="Toggle commits and files"
-            onClick={() => setInspector(!showInspector)}
+            onClick={() => (mobile ? setPanel("commits") : setInspector(!showInspector))}
           >
             <PanelRight />
             <span className="lg:hidden">Commits & files</span>
           </Button>
+          {mobile && (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label="PR comments"
+              onClick={() => setPanel("threads")}
+            >
+              <MessageSquare />
+              {pr.comments.length}
+            </Button>
+          )}
         </div>
       </div>
       <div
@@ -347,12 +387,67 @@ function Workspace({ pr }: { pr: PullRequest }) {
           showInspector && "lg:grid-cols-[minmax(0,1fr)_238px] xl:grid-cols-[minmax(0,1fr)_280px]",
         )}
       >
-        {showInspector && (
-          <Inspector reset={() => select(null)} pr={pr} files={files} active={file} />
+        {mobile ? (
+          <Sheet
+            open={panel !== null}
+            onOpenChange={(v) => {
+              if (!v) setPanel(null);
+            }}
+          >
+            <SheetContent aria-describedby={undefined}>
+              <SheetHeader>
+                <SheetTitle>{panel === "commits" ? "Commits & files" : "PR comments"}</SheetTitle>
+              </SheetHeader>
+              {panel === "commits" ? (
+                <Inspector
+                  reset={() => select(null)}
+                  done={() => setPanel(null)}
+                  pr={pr}
+                  files={files}
+                  active={file}
+                />
+              ) : (
+                threads
+              )}
+            </SheetContent>
+          </Sheet>
+        ) : (
+          showInspector && (
+            <Inspector reset={() => select(null)} pr={pr} files={files} active={file} />
+          )
         )}
         <div className="flex min-w-0 flex-col lg:min-h-0">
           {file ? (
-            <CodeDiff file={file} pr={pr} focus={focus} select={select} commits={commits} />
+            <CodeDiff
+              navigation={
+                mobile ? (
+                  <div id="file-bar" className="flex items-center ml-auto text-xs font-medium">
+                    <button
+                      className="touch-icon disabled:opacity-30"
+                      aria-label="Previous file"
+                      disabled={position === 0}
+                      onClick={() => step(-1)}
+                    >
+                      <ChevronLeft size={18} />
+                    </button>
+                    {position + 1} / {files.length}
+                    <button
+                      className="touch-icon disabled:opacity-30"
+                      aria-label="Next file"
+                      disabled={position === files.length - 1}
+                      onClick={() => step(1)}
+                    >
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                ) : null
+              }
+              file={file}
+              pr={pr}
+              focus={focus}
+              select={select}
+              commits={commits}
+            />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center text-sm text-muted-foreground">
               <GitCommitHorizontal className="size-8" />
@@ -366,14 +461,7 @@ function Workspace({ pr }: { pr: PullRequest }) {
               </Button>
             </div>
           )}
-          <Threads
-            pr={pr}
-            expanded={!focus}
-            jump={(t) => {
-              setComparison(pr.id, { path: t.path, commits: t.commits });
-              select(threadFocus(t));
-            }}
-          />
+          {!mobile && threads}
         </div>
       </div>
     </div>
@@ -381,11 +469,25 @@ function Workspace({ pr }: { pr: PullRequest }) {
 }
 
 export function ReviewIDE({ prId, onSelect }: Selection) {
-  const { prs, project, ideSearch, projectName, sim, setIdeSearch } = useFabriek();
+  const {
+    prs,
+    project: desktopProject,
+    ideSearch: desktopSearch,
+    projectName,
+    sim,
+    setIdeSearch: desktopSetSearch,
+  } = useFabriek();
+  const mobile = useIsMobile();
+  const [scope, setScope] = useScreenState("ide.project:" + prId, "all");
+  const [query, setQuery] = useScreenState("ide.search:" + prId, "");
+  const project = mobile ? scope : desktopProject;
+  const ideSearch = mobile ? query : desktopSearch;
+  const setIdeSearch = mobile ? setQuery : desktopSetSearch;
   if (sim === "loading") return <LoadingRows />;
   const q = ideSearch.trim().toLowerCase();
   const matches = prs.filter(
     (p) =>
+      (!mobile || sim !== "empty") &&
       (project === "all" || project === p.project) &&
       [p.title, p.ref, projectName(p.project), worktrees[p.id]!.branch].some((field) =>
         field.toLowerCase().includes(q),
@@ -395,10 +497,23 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
   return (
     <>
       <StateBanner />
+      {mobile && (
+        <div className="grid gap-2 mb-2 grid-cols-2">
+          <Input
+            type="search"
+            aria-label="Search pull requests"
+            placeholder="Search PRs…"
+            className="bg-card min-w-0 h-11"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <ProjectSelect value={scope} onChange={setScope} />
+        </div>
+      )}
       {pr ? (
         <section
           aria-label="Review IDE"
-          className="panel grid min-w-0 grid-cols-1 overflow-hidden md:grid-cols-[216px_minmax(0,1fr)] lg:h-[calc(100dvh-90px)] lg:min-h-[560px] xl:grid-cols-[262px_minmax(0,1fr)]"
+          className="panel grid min-w-0 grid-cols-1 min-[900px]:overflow-hidden min-[900px]:grid-cols-[216px_minmax(0,1fr)] lg:h-[calc(100dvh-90px)] lg:min-h-[560px] xl:grid-cols-[262px_minmax(0,1fr)]"
         >
           <PullRequests prs={matches} prId={pr.id} onSelect={onSelect} />
           <Workspace key={pr.id} pr={pr} />

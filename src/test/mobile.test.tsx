@@ -71,3 +71,19 @@ it("opens a revision's inline preview as a full screen discussion", () => {
   fireEvent.click(screen.getByRole("button", { name: "View lines" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+import { ReviewIDE } from "@/components/fabriek/ide/ReviewIDE";
+it("steps through one file at a time", () => {
+  window.innerWidth = 390;
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <ReviewIDE prId="gh-482" onSelect={() => {}} />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  const previous = () => screen.getByRole("button", { name: "Previous file" });
+  expect(previous()).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Next file" }));
+  expect(previous()).toBeEnabled();
+});

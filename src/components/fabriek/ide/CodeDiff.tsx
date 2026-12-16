@@ -41,6 +41,7 @@ export function Stats({ file }: { file: FileChange }) {
 
 export type CodeFocus = Focus & { side: CodeSide; anchor: number; key: string };
 type DiffProps = {
+  navigation?: React.ReactNode;
   file: FileChange;
   pr: PullRequest;
   commits: string[];
@@ -302,10 +303,11 @@ export function CodeDiff(props: DiffProps) {
   const [split, setSplit] = useState(false);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b min-[900px]:bg-muted/40 px-3 py-2 max-[900px]:sticky max-[900px]:top-[var(--head)] max-[900px]:bg-card max-[900px]:z-10">
         <FileCode2 className="size-4 text-primary" />
         <h2 className="min-w-0 break-all font-mono text-xs font-medium">{file.path}</h2>
         <Stats file={file} />
+        {props.navigation}
         <div className="ml-auto flex rounded-md border bg-background p-0.5">
           {[
             { label: "Unified", icon: Rows2 },
