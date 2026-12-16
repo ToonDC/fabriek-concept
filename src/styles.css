@@ -314,10 +314,6 @@
   animation: token-pulse 2s ease-in-out infinite;
 }
 
-@utility mascot-bob {
-  animation: mascot-bob 5s ease-in-out infinite;
-}
-
 @utility stale-hatch {
   background-image: repeating-linear-gradient(
     135deg,
@@ -364,22 +360,129 @@
   }
 }
 
-@keyframes mascot-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .belt-moving,
   .belt-moving-vertical,
   .arm-working,
-  .token-pulse,
-  .mascot-bob {
+  .token-pulse {
     animation: none !important;
+  }
+}
+
+/* Fab straddles the header seam. Keep the artwork outside the scrolling
+   grid so it stays anchored while stations scroll underneath. */
+.fab-summary,
+.fab-floor {
+  --fab-size: 132px;
+  --fab-drop: 30px;
+  --fab-gutter: 14px;
+  --fab-radius: 8px;
+  isolation: isolate;
+}
+.fab-summary {
+  margin-bottom: 16px;
+}
+.fab-header {
+  position: relative;
+  min-height: calc(var(--fab-size) - var(--fab-drop) - 6px);
+  padding: 12px calc(var(--fab-size) + var(--fab-gutter)) 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.fab-summary .fab-header {
+  display: grid;
+  align-items: center;
+}
+.fab-ledge,
+.fab-production {
+  border-radius: 0 0 var(--fab-radius) var(--fab-radius);
+}
+.fab-ledge {
+  height: var(--fab-drop);
+}
+.fab-production {
+  padding-top: calc(var(--fab-drop) - 12px);
+}
+.dashboard-fab {
+  position: absolute;
+  right: var(--fab-gutter);
+  bottom: calc(-1 * var(--fab-drop));
+  z-index: 1;
+  width: var(--fab-size);
+  height: var(--fab-size);
+  border-radius: 35%;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 2px rgb(11 49 40 / 14%));
+}
+.dashboard-fab img {
+  pointer-events: none;
+  user-select: none;
+  width: 100%;
+  height: 100%;
+}
+button.dashboard-fab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+button.dashboard-fab:active img {
+  transform: translateY(1px);
+}
+@media (width < 900px) {
+  .fab-summary {
+    --fab-size: 98px;
+    --fab-drop: 23px;
+    --fab-gutter: 3px;
+    margin-bottom: 12px;
+  }
+  .fab-header {
+    padding-left: 12px;
+    padding-block: 8px;
+  }
+  .fab-compact {
+    flex-wrap: wrap;
+  }
+  .fab-compact > :first-child {
+    flex: 1;
+    min-width: min-content;
+  }
+  .fab-compact .ui-button {
+    padding-inline: 10px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .fab-stages {
+    margin-bottom: 0;
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+  }
+  .fab-stages .fab-ledge {
+    border-radius: 0;
+  }
+  .fab-stages + .mobile-list {
+    border-radius: 0 0 12px 12px;
+  }
+}
+@media (width < 400px) {
+  .fab-summary {
+    --fab-size: 90px;
+    --fab-drop: 21px;
+  }
+  .fab-compact .ui-button {
+    padding-inline: 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .fab-compact h2 {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+}
+@media (width < 355px) {
+  .fab-summary {
+    --fab-size: 80px;
+    --fab-drop: 19px;
+  }
+  .fab-compact .ui-button svg {
+    display: none;
   }
 }

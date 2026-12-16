@@ -52,7 +52,8 @@ export function DashboardFab({ projectId }: { projectId?: string }) {
     useSyncExternalStore(subscribe, reduced, () => true) ||
     store.sim === "stale" ||
     store.sim === "disconnected";
-  const state = store.sim === "live" && reaction && !paused && !still ? reaction : status;
+  const held = projectId && store.lines[projectId]?.held;
+  const state = store.sim === "live" && reaction && !held && !paused && !still ? reaction : status;
   const src = "/fab/" + state + (paused || still ? "-still" : "") + ".webp";
   const label = "Fab · " + state;
   if (still)

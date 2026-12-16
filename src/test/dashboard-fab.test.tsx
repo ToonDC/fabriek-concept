@@ -1,11 +1,18 @@
+import { FactoryFloor } from "@/components/fabriek/FactoryFloor";
+import { ProjectPortfolio } from "@/components/fabriek/ProjectPortfolio";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, act } from "@testing-library/react";
 import { existsSync, statSync } from "node:fs";
 import { FabriekProvider, useFabriek } from "@/lib/fabriek/store";
 import { fabStatus } from "@/lib/fabriek/fab-status";
-import { jobs } from "@/lib/fabriek/data";
+import { jobs, projects } from "@/lib/fabriek/data";
 import { DashboardFab } from "@/components/fabriek/DashboardFab";
 import states from "../../docs/fab-motion/states.json";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+}));
 
 afterEach(() => {
   cleanup();
@@ -96,4 +103,31 @@ it("acknowledges approval briefly before returning to active work", () => {
   expect(imageSrc()).toBe("/fab/happy.webp");
   act(() => vi.advanceTimersByTime(2100));
   expect(imageSrc()).toBe("/fab/working.webp");
+});
+
+it("immediately replaces a positive reaction when a line is paused", () => {
+  mountFab();
+  click("Approve");
+  expect(imageSrc()).toBe("/fab/happy.webp");
+  click("Hold");
+  expect(imageSrc()).toBe("/fab/sleeping.webp");
+});
+
+it.each([390, 1280])("shows a single Fab on each dashboard at %i px", (width) => {
+  window.innerWidth = width;
+  const page = (child: React.ReactNode) => (
+    <FabriekProvider>
+      <TooltipProvider>{child}</TooltipProvider>
+    </FabriekProvider>
+  );
+  const view = render(page(<ProjectPortfolio />));
+  expect(screen.getByRole("button", { name: "New project" })).toBeVisible();
+  expect(screen.getByRole("button", { name: /Pause Fab · blocked/ })).toBeVisible();
+  expect(document.querySelectorAll(".dashboard-fab")).toHaveLength(1);
+  view.rerender(
+    page(<FactoryFloor project={projects.find((p) => p.id === "atlas")!} editAgents={() => {}} />),
+  );
+  expect(screen.getByRole("button", { name: "Floor agents" })).toBeVisible();
+  expect(screen.getByRole("button", { name: /Pause Fab · attention/ })).toBeVisible();
+  expect(document.querySelectorAll(".dashboard-fab")).toHaveLength(1);
 });

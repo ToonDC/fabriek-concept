@@ -1,6 +1,6 @@
 # Dashboard Fab implementation plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal** Place one status-aware Fab across each dashboard header edge.
 
@@ -24,12 +24,12 @@ Both dashboard layouts. No obstruction of actions. No changes to the status or a
 
 ### Task 1 — Status and artwork
 
-- [ ] Test scoping, priority and reduced motion in `src/test/dashboard-fab.test.tsx`. Run `npm test -- dashboard-fab` and confirm failure first.
-- [ ] Produce compact motion and static equivalents under `public/fab` from the approved rig. Implement `src/lib/fabriek/fab-status.ts` and `src/components/fabriek/DashboardFab.tsx`. Use the live jobs, line holds and simulation state. Include a way to pause the animation.
-- [ ] Verify every state and asset, rerun focused tests, commit by path.
+- [x] Test scoping, priority and reduced motion in `src/test/dashboard-fab.test.tsx`. Run `npm test -- dashboard-fab` and confirm failure first.
+- [x] Produce compact motion and static equivalents under `public/fab` from the approved rig. Implement `src/lib/fabriek/fab-status.ts` and `src/components/fabriek/DashboardFab.tsx`. Use the live jobs, line holds and simulation state. Include a way to pause the animation.
+- [x] Verify every state and asset, rerun focused tests, commit by path.
 
 ### Task 2 — Place and verify
 
-- [ ] Test the shared component on Projects and Factory floor. Observe the missing placements first.
-- [ ] Update `ProjectPortfolio.tsx`, `FactoryFloor.tsx` and `src/styles.css`. Reserve room beside New project and Floor agents. Extend the pedestal over the lower border without intercepting other controls.
-- [ ] Verify overlap and click targets at phone and desktop sizes on port 8080, including reduced motion. Capture screenshots. Run the full tests, typecheck, build and lint, then commit by path and review.
+- [x] Test the shared component on Projects and Factory floor. Observe the missing placements first.
+- [x] Update `ProjectPortfolio.tsx`, `FactoryFloor.tsx` and `src/styles.css`. Reserve room beside New project and Floor agents. Extend the pedestal over the lower border without intercepting other controls.
+- [x] Verify overlap and click targets at phone and desktop sizes on port 8080, including reduced motion. Capture screenshots. Run the full tests, typecheck, build and lint, then commit by path and review.

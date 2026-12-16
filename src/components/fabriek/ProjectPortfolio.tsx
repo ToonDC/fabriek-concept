@@ -1,3 +1,4 @@
+import { DashboardFab } from "./DashboardFab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScreenState } from "./mobile-navigation";
 import { useDiscardDialog } from "./DiscardDialog";
@@ -97,40 +98,48 @@ export function ProjectPortfolio() {
         );
   return (
     <div>
-      {mobile ? (
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="text-xs text-muted-foreground">
-            <strong className="block text-foreground text-base">
-              {sim === "empty" ? 0 : projects.length} projects
-            </strong>
-            {sim === "empty"
-              ? "No active jobs"
-              : jobs.filter((j) => j.work === "running").length +
-                " running · " +
-                jobs.filter((j) => j.work === "blocked").length +
-                " blocked"}
-          </div>
-          <Button className="h-11" onClick={() => edit(null)}>
-            <Plus />
-            New project
-          </Button>
+      <section className="panel fab-summary" aria-label="Portfolio summary">
+        <div className="fab-header">
+          {mobile ? (
+            <div className="fab-compact flex items-center justify-between gap-2">
+              <div className="text-xs text-muted-foreground">
+                <strong className="block text-foreground text-base">
+                  {sim === "empty" ? 0 : projects.length} projects
+                </strong>
+                {sim === "empty"
+                  ? "No active jobs"
+                  : jobs.filter((j) => j.work === "running").length +
+                    " running · " +
+                    jobs.filter((j) => j.work === "blocked").length +
+                    " blocked"}
+              </div>
+              <Button className="h-11" onClick={() => edit(null)}>
+                <Plus />
+                New project
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="mb-1 font-mono text-[10px] uppercase text-primary">
+                  Fabriek · portfolio
+                </p>
+                <h1 className="text-2xl font-semibold">Projects</h1>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {projects.length} projects · {jobs.filter((j) => j.work === "running").length}{" "}
+                  tasks running · {jobs.filter((j) => j.work === "blocked").length} blocked
+                </p>
+              </div>
+              <Button size="sm" onClick={() => edit(null)}>
+                <Plus />
+                New project
+              </Button>
+            </div>
+          )}
+          <DashboardFab />
         </div>
-      ) : (
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="mb-1 font-mono text-[10px] uppercase text-primary">Fabriek · portfolio</p>
-            <h1 className="text-2xl font-semibold">Projects</h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {projects.length} projects · {jobs.filter((j) => j.work === "running").length} tasks
-              running · {jobs.filter((j) => j.work === "blocked").length} blocked
-            </p>
-          </div>
-          <Button size="sm" onClick={() => edit(null)}>
-            <Plus />
-            New project
-          </Button>
-        </div>
-      )}
+        <div className="factory-grid fab-ledge" aria-hidden="true" />
+      </section>
       <StateBanner />
       {settingsProject && (
         <ProjectSettings project={settingsProject} close={() => setSettingsId(null)} />

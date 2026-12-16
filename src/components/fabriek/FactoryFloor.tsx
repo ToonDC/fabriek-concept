@@ -38,7 +38,7 @@ import {
 } from "@/lib/fabriek/data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { MascotMark } from "./Brand";
+import { DashboardFab } from "./DashboardFab";
 
 function ArmGlyph({ active, blocked }: { active: boolean; blocked: boolean }) {
   return (
@@ -419,12 +419,18 @@ export function FactoryFloor({
   if (mobile)
     return (
       <section aria-label="Production stages">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="font-semibold">Production stages</h2>
-          <Button className="h-11" variant="outline" size="sm" onClick={editAgents}>
-            <Bot />
-            Floor agents
-          </Button>
+        <div className="panel fab-summary fab-stages">
+          <div className="fab-header">
+            <div className="fab-compact flex items-center justify-between gap-2">
+              <h2 className="font-semibold">Production stages</h2>
+              <Button className="h-11" variant="outline" size="sm" onClick={editAgents}>
+                <Bot />
+                Floor agents
+              </Button>
+            </div>
+            <DashboardFab projectId={project.id} />
+          </div>
+          <div className="factory-grid fab-ledge" aria-hidden="true" />
         </div>
         <div className="mobile-list">
           {lineColumns.map((col, i) => {
@@ -581,8 +587,8 @@ export function FactoryFloor({
   }
 
   return (
-    <section className="panel overflow-hidden" aria-labelledby="floor-title">
-      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 pr-4 xl:pr-36">
+    <section className="panel fab-floor" aria-labelledby="floor-title">
+      <div className="fab-header flex flex-wrap items-center gap-x-4 gap-y-2">
         <div>
           <h2 id="floor-title" className="text-base font-semibold">
             Factory floor
@@ -633,17 +639,11 @@ export function FactoryFloor({
             <X className="size-3.5" aria-label="Clear station filter" />
           </button>
         )}
-        <MascotMark
-          className={cn(
-            "pointer-events-none absolute right-4 top-1/2 hidden size-16 -translate-y-1/2 xl:block",
-            motionAllowed && "mascot-bob",
-            !motionAllowed && "opacity-70 grayscale-[40%]",
-          )}
-        />
+        <DashboardFab projectId={project.id} />
       </div>
 
       {/* Horizontal line (md and up) */}
-      <div className="factory-grid hidden overflow-x-auto md:block">
+      <div className="factory-grid fab-production hidden overflow-x-auto md:block">
         <div className="relative min-w-[1560px] px-4 pb-5 pt-4">
           <div className="flex items-end gap-0">
             {lineColumns.map((col, i) => (
