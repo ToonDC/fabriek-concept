@@ -1,3 +1,4 @@
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useEffect } from "react";
 import { Link } from "@tanstack/react-router";
@@ -40,38 +41,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DashboardFab } from "./DashboardFab";
-
-function ArmGlyph({ active, blocked }: { active: boolean; blocked: boolean }) {
-  return (
-    <svg viewBox="0 0 48 40" className="h-9 w-11" aria-hidden="true">
-      <rect x="12" y="34" width="24" height="5" rx="1.5" className="fill-machine" opacity="0.9" />
-      <circle
-        cx="18"
-        cy="36.5"
-        r="1"
-        className={blocked ? "fill-danger" : active ? "fill-success" : "fill-muted-foreground"}
-      />
-      <g className={active ? "arm-working" : undefined}>
-        <path
-          d="M24 34 L20 20 L32 10"
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="stroke-machine-accent"
-        />
-        <circle cx="20" cy="20" r="3" className="fill-machine" />
-        <circle cx="24" cy="33" r="3" className="fill-machine" />
-        <path
-          d="M32 10 l5 -2 M32 10 l4 4"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          className="stroke-machine"
-        />
-      </g>
-    </svg>
-  );
-}
 
 function compactDuration(minutes: number) {
   if (minutes < 1) return "now";
@@ -395,7 +364,7 @@ export function FactoryFloor({
   project: Project;
   editAgents: () => void;
 }) {
-  const { visibleJobs, motionAllowed, station, setStation, sim, lines, defaultFloor } =
+  const { visibleJobs, motionAllowed, fabPaused, station, setStation, sim, lines, defaultFloor } =
     useFabriek();
   const floor = { ...defaultFloor, ...project.floorAgents };
   const onLine = visibleJobs.filter(
@@ -407,12 +376,38 @@ export function FactoryFloor({
   const beltMoving = motionAllowed && anyRunning && !lines[project.id]?.held;
   const stationLabel = station ? stations.find((s) => s.id === station)?.name : null;
 
-  const colActive = (ids: StationId[]) =>
-    ids.some((id) => at(id).some((j) => j.work === "running"));
-  const colBlocked = (ids: StationId[]) =>
-    ids.some((id) => at(id).some((j) => j.work === "blocked"));
-
   const mobile = useIsMobile();
+  const reducedMotion = useReducedMotion();
+  const animate = motionAllowed && !fabPaused && !reducedMotion && !lines[project.id]?.held;
+
+  function stationFab(col: (typeof lineColumns)[number]) {
+    const review =
+      col.key === "reviews" && station && col.stations.includes(station) ? station : null;
+    const scene = col.key === "reviews" ? (review ?? "review-code") : col.key;
+    const ids = review ? [review] : col.stations;
+    const jobs = onLine.filter((job) => ids.some((id) => job.stages.includes(id)));
+    const blocked = jobs.some((job) => job.work === "blocked");
+    // A decision awaiting a person is idle in the job model. Ring the bell until answered.
+    const working = jobs.some(
+      (job) =>
+        job.work === "running" || (col.key === "decision" && job.attention?.kind === "decision"),
+    );
+    const suffix = blocked ? "-blocked" : !working ? "-idle" : animate ? "" : "-still";
+    return (
+      <img
+        src={`/fab/stations/${scene}${suffix}.webp`}
+        width={150}
+        height={90}
+        alt=""
+        draggable={false}
+        className={cn(
+          "pointer-events-none h-auto shrink-0 select-none opacity-80",
+          mobile ? "w-7 min-[360px]:w-8" : "relative z-10 -mb-0.5 w-[60px] self-center",
+        )}
+      />
+    );
+  }
+
   useEffect(() => {
     if (mobile && station)
       document.getElementById("stage-" + station)?.scrollIntoView?.({ block: "center" });
@@ -445,6 +440,7 @@ export function FactoryFloor({
                 <details open={!!selected}>
                   <summary className="flex items-center list-none text-sm gap-2 min-h-13 cursor-pointer">
                     <span className="font-mono text-xs font-medium text-primary">0{i + 1}</span>
+                    {stationFab(col)}
                     <strong>{label}</strong>
                     <span
                       className={cn(
@@ -671,25 +667,20 @@ export function FactoryFloor({
 
       {/* Horizontal line (md and up) */}
       <div className="factory-grid fab-production hidden overflow-x-auto md:block">
-        <div className="relative min-w-[1560px] px-4 pb-5 pt-4">
+        <div className="relative min-w-[1440px] px-4 pb-5 pt-4">
           <div className="flex items-end gap-0">
             {lineColumns.map((col, i) => (
               <div key={col.key} className="flex min-w-0 flex-1 items-end">
                 {i > 0 && (
                   <div
-                    className="flex w-5 shrink-0 items-center justify-center self-center text-muted-foreground/70"
+                    className="flex w-4 shrink-0 items-center justify-center self-center text-muted-foreground/70"
                     aria-hidden="true"
                   >
                     <ChevronRight className="size-4" />
                   </div>
                 )}
                 <div className="flex min-w-0 flex-1 flex-col items-stretch">
-                  <div className="flex justify-center">
-                    <ArmGlyph
-                      active={motionAllowed && colActive(col.stations)}
-                      blocked={colBlocked(col.stations)}
-                    />
-                  </div>
+                  {stationFab(col)}
                   {column(col)}
                   <div className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
                     {String(i + 1).padStart(2, "0")}
@@ -711,27 +702,6 @@ export function FactoryFloor({
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Vertical line (mobile) */}
-      <div className="factory-grid relative px-3 py-4 md:hidden">
-        <div
-          className={cn(
-            "belt-vertical absolute bottom-4 left-6 top-4 w-2 rounded-full",
-            beltMoving && "belt-moving-vertical",
-          )}
-          aria-hidden="true"
-        />
-        <ol className="relative flex flex-col gap-3">
-          {lineColumns.map((col, i) => (
-            <li key={col.key} className="flex gap-3">
-              <span className="z-10 mt-2 grid size-8 shrink-0 place-items-center rounded-full border bg-card font-mono text-[11px] font-semibold">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <div className="min-w-0 flex-1">{column(col)}</div>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );

@@ -50,3 +50,9 @@ For a quick pose check use node render.cjs sample. For a partial rebuild after a
 ## Dashboard exports
 
 After installing the same dependencies, run `node dashboard.cjs ../../public/fab` from docs/fab-motion. This renders a 208 × 208 WebP at 24 fps and a matching still for each pose in states.json. The two dashboards request the current pose only. Choosing reduced motion or pausing Fab uses the still.
+
+## Station exports
+
+Compare the [desktop floor](factory-floor.png) and [mobile stages](production-stages.png), or download the [interactive gallery](../fab-station-robots.html) and open it locally to inspect the animation loops.
+
+Keep the adjacent `docs/fab-station-robots.html` gallery in place. From the project root, run `node docs/fab-motion/stations.cjs public/fab/stations` with Playwright, Chromium and img2webp installed. The exporter scrubs the gallery timeline to generate transparent 150 × 90 WebPs at 20 fps and static frames for idle, blocked and paused stations. The floor uses the ten solo scenes. Reviews default to the magnifying glass and switch tools when filtered.

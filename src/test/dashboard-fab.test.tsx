@@ -201,3 +201,75 @@ it("keeps station, card and timing instructions available through the desktop fl
   fireEvent.keyDown(guide, { key: "Escape" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+function mountStations(width: number) {
+  window.innerWidth = width;
+  function Floor() {
+    const { project, setProject } = useFabriek();
+    return (
+      <>
+        {["atlas", "beacon", "harbor"].map((id) => (
+          <button key={id} onClick={() => setProject(id)}>
+            Show {id}
+          </button>
+        ))}
+        <FactoryFloor
+          project={projects.find((item) => item.id === project) ?? projects[0]!}
+          editAgents={vi.fn()}
+        />
+      </>
+    );
+  }
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <Floor />
+        <Controls />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  click("Show atlas");
+}
+const scenes = () =>
+  Array.from(document.querySelectorAll<HTMLImageElement>('img[src^="/fab/stations/"]'), (img) =>
+    img.src.split("/").pop(),
+  );
+
+it.each([390, 1280])(
+  "shows the current work at each station at %i px and pauses it with Fab",
+  (width) => {
+    mountStations(width);
+    expect(scenes()).toEqual([
+      "spec-idle.webp",
+      "plan-idle.webp",
+      "impl.webp",
+      "test-idle.webp",
+      "review-code-idle.webp",
+      "validate-idle.webp",
+      "decision.webp",
+      "integrate.webp",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /Pause Fab/ }));
+    expect(scenes()).toContain("impl-still.webp");
+    expect(scenes()).toContain("decision-still.webp");
+    fireEvent.click(screen.getByRole("button", { name: /Resume Fab/ }));
+    expect(scenes()).toContain("impl.webp");
+    click("Hold");
+    expect(scenes()).toContain("impl-still.webp");
+    click("Show harbor");
+    expect(scenes()).toContain("test-blocked.webp");
+    expect(scenes()).toContain("integrate-idle.webp");
+  },
+);
+
+it("focuses the review tool and its status on the selected review", () => {
+  mountStations(1280);
+  click("Show beacon");
+  expect(scenes()).toContain("review-code-blocked.webp");
+  fireEvent.click(screen.getByRole("button", { name: "Filter by UI/UX review" }));
+  expect(scenes()).toContain("review-ux-idle.webp");
+  fireEvent.click(screen.getByRole("button", { name: "Filter by Security review" }));
+  expect(scenes()).toContain("review-security-blocked.webp");
+  click("Stale data");
+  expect(scenes()).toContain("plan-still.webp");
+});

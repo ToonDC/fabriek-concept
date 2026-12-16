@@ -1,16 +1,9 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useEffect, useRef, useState } from "react";
 import { useFabriek } from "@/lib/fabriek/store";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { fabStatus, simulationPose, type FabPose } from "@/lib/fabriek/fab-status";
-
-const preference = "(prefers-reduced-motion: reduce)";
-function subscribe(listener: () => void) {
-  const media = window.matchMedia(preference);
-  media.addEventListener("change", listener);
-  return () => media.removeEventListener("change", listener);
-}
-const reduced = () => window.matchMedia(preference).matches;
 
 function useReaction(projectId?: string) {
   const { jobs, sim, decisions, projects } = useFabriek();
@@ -75,10 +68,7 @@ export function FabHeader({
 
 function FabImage({ pose, reaction }: { pose: FabPose; reaction?: FabPose | undefined }) {
   const { sim, fabPaused: paused, setFabPaused: setPaused } = useFabriek();
-  const still =
-    useSyncExternalStore(subscribe, reduced, () => true) ||
-    sim === "stale" ||
-    sim === "disconnected";
+  const still = useReducedMotion() || sim === "stale" || sim === "disconnected";
   const state = simulationPose(sim) ?? (reaction && !paused && !still ? reaction : pose);
   const src = "/fab/" + state + (paused || still ? "-still" : "") + ".webp";
   const label = "Fab · " + state;

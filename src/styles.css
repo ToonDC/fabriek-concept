@@ -287,27 +287,8 @@
   background-size: 14px 100%;
 }
 
-@utility belt-vertical {
-  background-color: var(--color-belt);
-  background-image: repeating-linear-gradient(
-    180deg,
-    var(--color-belt-stripe) 0 2px,
-    transparent 2px 14px
-  );
-  background-size: 100% 14px;
-}
-
 @utility belt-moving {
   animation: belt-move 1.2s linear infinite;
-}
-
-@utility belt-moving-vertical {
-  animation: belt-move-v 1.2s linear infinite;
-}
-
-@utility arm-working {
-  transform-origin: 50% 90%;
-  animation: arm-swing 2.6s ease-in-out infinite;
 }
 
 @utility token-pulse {
@@ -331,25 +312,6 @@
   }
 }
 
-@keyframes belt-move-v {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 0 14px;
-  }
-}
-
-@keyframes arm-swing {
-  0%,
-  100% {
-    transform: rotate(-6deg);
-  }
-  50% {
-    transform: rotate(8deg);
-  }
-}
-
 @keyframes token-pulse {
   0%,
   100% {
@@ -362,8 +324,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .belt-moving,
-  .belt-moving-vertical,
-  .arm-working,
   .token-pulse {
     animation: none !important;
   }
