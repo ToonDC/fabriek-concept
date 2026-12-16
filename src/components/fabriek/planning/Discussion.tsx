@@ -310,7 +310,7 @@ export function ThreadIndex({
   const openCount = threads.filter((t) => !t.resolved).length;
   return (
     <div>
-      <div className="flex items-center justify-between border-b p-4 max-[900px]:pr-14 max-[900px]:sticky max-[900px]:top-0 max-[900px]:bg-card">
+      <div className="flex flex-wrap gap-1 items-center justify-between border-b p-4 max-[900px]:pr-14 max-[900px]:sticky max-[900px]:top-0 max-[900px]:bg-card">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquare className="size-4 text-primary" />
           Discussions

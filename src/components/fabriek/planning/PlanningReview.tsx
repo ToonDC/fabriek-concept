@@ -174,7 +174,7 @@ export function PlanningReview({
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 sm:px-5">
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-4 max-[900px]:gap-2">
                 {(embeddedFile ? [embeddedFile] : files).map((name) => {
                   const Icon = name === "spec.md" ? FileText : ListChecks;
                   return (

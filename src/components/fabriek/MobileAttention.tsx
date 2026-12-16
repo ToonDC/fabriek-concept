@@ -65,7 +65,10 @@ export function MobileAttention() {
             aria-label="Source"
             className="mobile-select max-w-[42%]"
             value={source}
-            onChange={(e) => setSource(e.target.value)}
+            onChange={(e) => {
+              scroll.current = 0;
+              setSource(e.target.value);
+            }}
           >
             {["All sources", "Fabriek", "herdr", "GitHub"].map((s) => (
               <option key={s}>{s}</option>
@@ -77,7 +80,10 @@ export function MobileAttention() {
             <button
               key={l.label}
               aria-pressed={section === l.label}
-              onClick={() => setSection(l.label)}
+              onClick={() => {
+                scroll.current = 0;
+                setSection(l.label);
+              }}
             >
               {l.label} {filtered(l.items).length}
             </button>

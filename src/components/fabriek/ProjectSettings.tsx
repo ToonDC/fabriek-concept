@@ -225,6 +225,7 @@ export function ProjectSettings({
           </SheetDescription>
         </div>
         <form
+          data-line-settings
           noValidate
           onSubmit={(e) => {
             e.preventDefault();

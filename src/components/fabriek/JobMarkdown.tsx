@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowLeft,
+  X,
   BookOpen,
   Code2,
   FileText,
@@ -139,7 +140,7 @@ function Reader({
   return (
     <Dialog.Content
       aria-describedby={undefined}
-      className="fixed inset-0 z-50 flex h-dvh flex-col bg-background"
+      className="mobile-panel fixed inset-0 z-50 flex h-dvh flex-col bg-background"
       onEscapeKeyDown={(event) => {
         if (closeDiscussion.current) {
           event.preventDefault();
@@ -155,7 +156,7 @@ function Reader({
         <Button
           size="sm"
           variant="outline"
-          className="px-2"
+          className="max-[900px]:hidden px-2"
           aria-label="Back to job"
           title="Back to job"
           onClick={() => leaveReview(onBack)}
@@ -223,10 +224,17 @@ function Reader({
           }}
         >
           {review ? <BookOpen /> : <FilePenLine />}
-          <span className={cn(!review && "hidden sm:inline")}>
+          <span className={cn("hidden sm:inline")}>
             {review ? "Return to reader" : "Edit & review"}
           </span>
         </Button>
+        <button
+          className="min-[900px]:hidden touch-icon"
+          aria-label="Close document"
+          onClick={() => leaveReview(onBack)}
+        >
+          <X size={20} />
+        </button>
       </div>
       {review ? (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-3 sm:px-6 sm:pt-5">

@@ -117,16 +117,18 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
             health = telemetryMeta[run.telemetry];
           const job = jobs.find((j) => j.id === run.job);
           return (
-            <li key={run.id} className="space-y-3 p-4 sm:px-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <li key={run.id} className="space-y-3 max-[900px]:space-y-1 p-4 sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-[900px]:gap-x-2">
                 <Emblem id={definitionId(run.id)} />
                 <div>
                   <h3 className="font-semibold">{run.name}</h3>
                   <span className="block text-xs text-muted-foreground">{run.role}</span>
                 </div>
-                <Pill tone={status.tone} icon={status.icon} tip={status.tip}>
-                  {status.label}
-                </Pill>
+                <span className="max-[900px]:hidden">
+                  <Pill tone={status.tone} icon={status.icon} tip={status.tip}>
+                    {status.label}
+                  </Pill>
+                </span>
                 <button
                   onClick={() => navigate(definitionId(run.id))}
                   aria-label={"Open definition for " + run.name}
@@ -139,7 +141,7 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
               </div>
               <div className="space-y-1.5 sm:ml-12">
                 <button
-                  className="max-[900px]:min-h-11 flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium hover:underline"
+                  className="max-[900px]:min-h-11 max-[900px]:content-center flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium hover:underline"
                   onClick={() => openJob(run.job)}
                 >
                   <span className="text-xs text-muted-foreground">{projectName(run.project)}</span>
@@ -148,7 +150,12 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
                 </button>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                   <span className="[overflow-wrap:anywhere]">{run.lastActivity}</span>
-                  <span className="flex items-center gap-2 text-xs">
+                  <span className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="min-[900px]:hidden">
+                      <Pill tone={status.tone} icon={status.icon}>
+                        {status.label}
+                      </Pill>
+                    </span>
                     <Pill tone={health.tone} icon={health.icon} tip={health.tip}>
                       {health.label}
                     </Pill>

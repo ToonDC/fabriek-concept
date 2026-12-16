@@ -99,7 +99,7 @@
     flex-direction: column;
     position: fixed;
     inset: var(--view-top, 0px) 0 auto;
-    translate: 0 0 !important;
+    translate: none !important;
     transform: none;
     width: 100%;
     max-width: none;
@@ -167,11 +167,11 @@
     flex: auto;
   }
   .mobile-panel > [role="alert"],
-  .mobile-panel > form,
+  .mobile-panel > form:not([data-line-settings]),
   .mobile-panel[role="alertdialog"] > :is(h2, p) {
     padding: 16px;
   }
-  .mobile-panel > form {
+  .mobile-panel > form:not([data-line-settings]) {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -296,6 +296,48 @@
     }
     .chat-page textarea {
       max-height: 50px;
+    }
+  }
+}
+@media (width < 900px) {
+  .mobile-panel [data-line-settings] footer button {
+    min-height: 44px;
+  }
+  .mobile-panel [data-line-settings] [role="tabpanel"] {
+    min-height: 100px;
+  }
+  .mobile-panel [data-line-settings] footer {
+    flex-shrink: 0;
+  }
+  .mobile-panel [data-line-settings] {
+    min-height: 280px;
+  }
+  .mobile-panel [data-line-settings] footer [aria-live] {
+    max-height: min(17dvh, 100px);
+  }
+  .mobile-panel [data-line-settings] [role="tab"] {
+    white-space: normal;
+    height: auto;
+  }
+  .mobile-panel [data-line-settings] [role="tablist"] {
+    height: auto;
+  }
+  .mobile-panel [data-line-settings] [role="tablist"] button {
+    min-height: 40px;
+  }
+
+  @media (max-height: 500px) {
+    .mobile-panel [data-line-settings] footer {
+      padding: 4px 10px;
+    }
+    .mobile-panel:has([data-line-settings]) > div:first-of-type p {
+      display: none;
+    }
+    .mobile-panel [data-line-settings] footer [aria-live] {
+      max-height: 42px;
+    }
+    .mobile-panel header.sticky {
+      position: static;
     }
   }
 }

@@ -99,12 +99,48 @@ export function SnoozeControl({
 }
 
 export function SampleUpdate({ id }: { id: string }) {
+  const mobile = useIsMobile();
   const { prs, simulateUpdate } = useFabriek();
   const pr = prs.find((p) => p.id === id);
   function update(event?: PRUpdate) {
     simulateUpdate(id, event);
     toast("Sample update received");
   }
+  if (pr && mobile)
+    return (
+      <Dialog>
+        <DialogTrigger className="min-h-11 flex items-center gap-1 text-xs">
+          <FlaskConical size={15} />
+          Simulate update
+        </DialogTrigger>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Simulate update</DialogTitle>
+          </DialogHeader>
+          <div className="mobile-list m-4">
+            {(
+              [
+                ["comment", "New comment"],
+                ["failed", "CI failed"],
+                ["passed", "CI passed"],
+                ["review", "Review arrived"],
+              ] as const
+            ).map(
+              ([event, label]) =>
+                event !== pr.ci.toLowerCase() && (
+                  <DialogClose
+                    key={event}
+                    className="w-full text-left block p-4"
+                    onClick={() => update(event)}
+                  >
+                    {label}
+                  </DialogClose>
+                ),
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
   if (!pr)
     return (
       <Button variant="ghost" size="sm" onClick={() => update()}>
