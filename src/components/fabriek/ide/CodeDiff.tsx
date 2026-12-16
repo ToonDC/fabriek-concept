@@ -268,6 +268,7 @@ function Lines({ file, pr, commits, focus, select, split }: DiffProps & { split:
         return [
           content,
           <InlineDiscussion
+            passage={excerpt(file[side], focus)}
             key={focus.key}
             context={["code", pr.project, pr.id, file.path, commits, side]}
             focus={focus}

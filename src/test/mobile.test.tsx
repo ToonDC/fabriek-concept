@@ -51,3 +51,23 @@ it("applies mobile filters only on Apply", () => {
   expect(screen.queryByText("Improve keyboard navigation")).toBeNull();
   expect(screen.getByText("Migrate settings to TOML")).toBeVisible();
 });
+
+import { PlanningReview } from "@/components/fabriek/planning/PlanningReview";
+import { vi } from "vitest";
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
+}));
+it("opens a revision's inline preview as a full screen discussion", () => {
+  window.innerWidth = 390;
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <PlanningReview />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  fireEvent.click(screen.getByText(/Can we define how long/));
+  expect(screen.getByRole("dialog", { name: "Discussion" })).toHaveTextContent("Can we define");
+  fireEvent.click(screen.getByRole("button", { name: "View lines" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});

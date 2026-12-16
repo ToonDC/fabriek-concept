@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Sheet, SheetContent, SheetTitle, SheetHeader } from "@/components/ui/sheet";
 import { useReviewDraft } from "@/lib/fabriek/use-review-draft";
 import { useDiscardDialog } from "@/components/fabriek/DiscardDialog";
 import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
@@ -308,7 +310,7 @@ export function ThreadIndex({
   const openCount = threads.filter((t) => !t.resolved).length;
   return (
     <div>
-      <div className="flex items-center justify-between border-b p-4">
+      <div className="flex items-center justify-between border-b p-4 max-[900px]:pr-14 max-[900px]:sticky max-[900px]:top-0 max-[900px]:bg-card">
         <h2 className="flex items-center gap-2 text-sm font-semibold">
           <MessageSquare className="size-4 text-primary" />
           Discussions
@@ -394,6 +396,7 @@ export function Discussion({
   const { text, threads } = versions[version - 1]!;
   return (
     <InlineDiscussion
+      passage={excerpt(text, focus)}
       jobId={jobId}
       closeRef={closeRef}
       context={[jobId, file, version, text]}
@@ -409,6 +412,7 @@ export function Discussion({
 }
 
 export function InlineDiscussion({
+  passage,
   jobId,
   closeRef,
   context,
@@ -424,6 +428,7 @@ export function InlineDiscussion({
 }: {
   jobId?: string | undefined;
   closeRef?: Ref<CloseDiscussion> | undefined;
+  passage: string;
   context: unknown[];
   focus: Focus;
   select: (focus: Focus | null) => void;
@@ -436,6 +441,9 @@ export function InlineDiscussion({
   suggestEdit?: ((text: string) => void) | undefined;
 }) {
   const { sim } = useFabriek();
+  const mobile = useIsMobile();
+  const [composing, setComposing] = useState(false);
+  const show = !mobile || !!thread || composing;
   const readOnly = !!sideLabel && sim === "disconnected";
   const [ai, setAi] = useState(false);
   const scope = [...context, focus.start, focus.end, focus.threadId];
@@ -505,7 +513,7 @@ export function InlineDiscussion({
   useEffect(() => {
     if (!focus.threadId) input.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focus.end, focus.threadId]);
+  }, [focus.end, focus.threadId, show]);
   function update(next: Thread) {
     if (readOnly) return;
     onUpdate(next);
@@ -525,7 +533,16 @@ export function InlineDiscussion({
     setBody("");
   }
 
-  return (
+  if (!show)
+    return (
+      <div className="flex gap-2 items-center p-2">
+        <Button onClick={() => setComposing(true)}>Comment · {lineLabel(focus)}</Button>
+        <Button variant="ghost" onClick={() => close()}>
+          Cancel
+        </Button>
+      </div>
+    );
+  const content = (
     <section
       ref={panel}
       aria-label="Inline discussion"
@@ -583,6 +600,7 @@ export function InlineDiscussion({
           <Button
             size="icon-sm"
             variant="ghost"
+            className="max-[900px]:hidden"
             aria-label="Close discussion"
             onClick={() => close()}
           >
@@ -669,7 +687,7 @@ export function InlineDiscussion({
             )}
             <Button
               size="sm"
-              className="ml-auto"
+              className="ml-auto max-[900px]:min-h-11"
               disabled={readOnly || !body.trim()}
               onClick={post}
             >
@@ -680,5 +698,36 @@ export function InlineDiscussion({
       )}
       {dialog}
     </section>
+  );
+  if (!mobile) return content;
+  function viewLines() {
+    close(() => {
+      const target = document.getElementById(returnFocusId);
+      select(null);
+      requestAnimationFrame(() => target?.scrollIntoView?.({ block: "center" }));
+    });
+  }
+  return (
+    <Sheet
+      open
+      onOpenChange={(v) => {
+        if (!v) close();
+      }}
+    >
+      <SheetContent aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>Discussion</SheetTitle>
+        </SheetHeader>
+        <div className="p-3 text-sm">
+          <blockquote className="border-l-2 border-primary pl-3 max-h-32 overflow-auto whitespace-pre-wrap">
+            {passage}
+          </blockquote>
+          <Button variant="link" onClick={viewLines}>
+            View lines
+          </Button>
+        </div>
+        {content}
+      </SheetContent>
+    </Sheet>
   );
 }

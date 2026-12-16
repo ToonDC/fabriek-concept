@@ -230,3 +230,36 @@
     flex: 1;
   }
 }
+@media (width < 900px) {
+  .mobile-panel.revision-editor {
+    padding-inline: 14px;
+    gap: 12px;
+  }
+  .mobile-panel.revision-editor > .panel-head,
+  .mobile-panel.revision-editor > .mobile-actions {
+    margin-inline: -14px;
+  }
+  .revision-editor textarea {
+    flex: 1;
+  }
+  .mobile-panel:has(#agent-name) > form {
+    padding: 0;
+    gap: 0;
+  }
+  .mobile-panel:has(#agent-name) > form > .panel-actions {
+    margin: 0;
+    margin-top: auto;
+  }
+  .mobile-panel [aria-label="Inline discussion"] {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .mobile-panel [aria-label="Inline discussion"] > div:last-child {
+    position: sticky;
+    bottom: 0;
+    background: var(--card);
+    padding-block: 8px;
+    margin-top: auto;
+  }
+}

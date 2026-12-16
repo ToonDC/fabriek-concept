@@ -64,8 +64,8 @@ export function RevisionEditor({
         if (!v) requestClose();
       }}
     >
-      <DialogContent className="flex overflow-y-auto max-h-[92dvh] w-[96vw] max-w-3xl flex-col gap-3 rounded-lg bg-card p-4 sm:p-6">
-        <DialogTitle>New revision of {file}</DialogTitle>
+      <DialogContent className="revision-editor flex overflow-y-auto max-h-[92dvh] w-[96vw] max-w-3xl flex-col gap-3 rounded-lg bg-card p-4 sm:p-6">
+        <DialogTitle className="panel-head">New revision of {file}</DialogTitle>
         <DialogDescription>
           v{version} → v{version + 1} · {range ? lineLabel(range) : "Full document"} · Saved in this
           session
@@ -103,7 +103,7 @@ export function RevisionEditor({
             Resolve this thread on v{version}
           </label>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="mobile-actions flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="ghost" onClick={requestClose}>
             Cancel
           </Button>

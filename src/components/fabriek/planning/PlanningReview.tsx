@@ -112,8 +112,12 @@ export function PlanningReview({
               Planning
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight">Planning review</h1>
-              <span className="text-sm text-muted-foreground">{job.title}</span>
+              <h1 className="max-[900px]:hidden text-2xl font-bold tracking-tight">
+                Planning review
+              </h1>
+              <span className="max-[900px]:font-semibold max-[900px]:text-foreground text-sm text-muted-foreground">
+                {job.title}
+              </span>
             </div>
           </div>
         )}
@@ -121,7 +125,7 @@ export function PlanningReview({
           <Button
             variant="outline"
             size="sm"
-            className="gap-1 px-2 md:hidden"
+            className="gap-1 px-2 min-[900px]:hidden"
             onClick={() => {
               setPanel(true);
             }}
@@ -161,11 +165,11 @@ export function PlanningReview({
           )}
         </div>
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px]">
+      <div className="grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px]">
         <div className="panel min-w-0">
           <div
             className={cn(
-              "sticky z-10 rounded-t-lg border-b bg-card",
+              "sticky max-[900px]:static z-10 rounded-t-lg border-b bg-card",
               embeddedFile ? "top-0" : "top-14",
             )}
           >
@@ -189,7 +193,7 @@ export function PlanningReview({
                       )}
                     >
                       <Icon className="size-4" />
-                      {name}
+                      {mobile ? (name === "spec.md" ? "Specification" : "Plan") : name}
                     </button>
                   );
                 })}
@@ -221,7 +225,7 @@ export function PlanningReview({
                     }}
                   >
                     <Icon className="size-3.5" />
-                    {label}
+                    {mobile && label === "Revision diff" ? "Diff" : label}
                   </button>
                 ))}
               </div>

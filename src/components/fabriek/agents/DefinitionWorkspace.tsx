@@ -164,7 +164,7 @@ function FileView({
     return () => window.removeEventListener("keydown", escape);
   });
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid grid-cols-1 min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section ref={panel} className="panel min-w-0 scroll-mt-16">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -404,6 +404,7 @@ function FileView({
           >
             {focus && (
               <InlineDiscussion
+                passage={excerpt(current.text, focus)}
                 key={focus.threadId ?? "compose-" + composer}
                 context={context}
                 focus={focus}
