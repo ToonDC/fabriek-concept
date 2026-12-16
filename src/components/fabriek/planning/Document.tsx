@@ -83,7 +83,7 @@ export function DocumentLines({
             key={n}
             id={`review-line-${n}`}
             className={cn(
-              "group grid scroll-mt-20 grid-cols-[2.4rem_minmax(0,1fr)_2rem] items-start border-l-[3px] border-transparent hover:bg-muted/70 sm:grid-cols-[4rem_minmax(0,1fr)_3.25rem]",
+              "group grid max-[900px]:grid-cols-[44px_minmax(0,1fr)_44px] scroll-mt-20 grid-cols-[2.4rem_minmax(0,1fr)_2rem] items-start border-l-[3px] border-transparent hover:bg-muted/70 sm:grid-cols-[4rem_minmax(0,1fr)_3.25rem]",
               open && "border-l-warning/70 bg-warning-soft/40",
               active && "border-l-primary bg-accent/70 hover:bg-accent/70",
             )}
@@ -142,7 +142,7 @@ export function DocumentLines({
               <button
                 aria-label={`Open discussion on line ${n}`}
                 className={cn(
-                  "mx-auto mt-0.5 flex h-6 items-center gap-1 rounded-md px-1 text-[11px] font-medium",
+                  "mx-auto mt-0.5 flex h-6 max-[900px]:size-11 justify-center items-center gap-1 rounded-md px-1 text-[11px] font-medium",
                   open ? "bg-warning-soft text-warning" : "bg-success-soft text-success",
                 )}
                 onClick={() => openThread(thread)}

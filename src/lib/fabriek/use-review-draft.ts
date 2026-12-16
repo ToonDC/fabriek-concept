@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useMemo } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useMemo } from "react";
 
 // Tab-scoped recovery only. No raw identifiers, file paths or text in storage.
 // This protects against casual inspection, not scripts running in this origin.
@@ -65,29 +65,38 @@ function enqueue(task: () => Promise<void>) {
   });
 }
 
-export function useReviewDraft(context: unknown[], initial = "", resume?: string) {
+// Keep a synchronous fallback scoped to this app instance for restricted embeds.
+export const DraftMemory = createContext<Map<string, string> | null>(null);
+
+export function useReviewDraft(context: unknown[], initial = "") {
   const location = JSON.stringify(context);
-  const [value, setValue] = useState(resume ?? initial);
+  const memory = useContext(DraftMemory);
+  const seed = memory?.get(location);
+  const [value, setValue] = useState(seed ?? initial);
   // Lazily derive the storage key once per input, never during server rendering.
   const getEntry = useMemo(() => {
     let cached: ReturnType<typeof entry> | undefined;
     return () => (cached ??= entry(location));
   }, [location]);
-  const previous = useRef(getEntry);
+  const previous = useRef({ getEntry, location });
   const generation = useRef(0);
-  const latest = useRef<string | null>(resume ?? null);
+  const latest = useRef<string | null>(seed ?? null);
   useEffect(() => {
     let active = true;
     const old = previous.current;
-    previous.current = getEntry;
-    const moving = old !== getEntry && latest.current !== null;
+    previous.current = { getEntry, location };
+    const moving = old.getEntry !== getEntry && latest.current !== null;
     const draft = latest.current;
+    if (moving && draft !== null) {
+      memory?.set(location, draft);
+      memory?.delete(old.location);
+    }
     const request = generation.current;
     enqueue(async () => {
       const current = await getEntry();
       if (moving) {
         await current.write(draft);
-        await (await old()).write(null);
+        await (await old.getEntry()).write(null);
       } else {
         const restored = await current.read();
         if (
@@ -104,11 +113,13 @@ export function useReviewDraft(context: unknown[], initial = "", resume?: string
     return () => {
       active = false;
     };
-  }, [getEntry]);
+  }, [getEntry, location, memory]);
 
   function write(next: string | null) {
     generation.current++;
     latest.current = next;
+    if (next === null) memory?.delete(location);
+    else memory?.set(location, next);
     enqueue(async () => {
       const current = await getEntry();
       await current.write(next);

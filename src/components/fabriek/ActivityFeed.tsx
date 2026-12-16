@@ -1,5 +1,10 @@
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useMobileNavigation, ProjectSelect, useScreenState } from "./mobile-navigation";
+import {
+  useMobileNavigation,
+  ProjectSelect,
+  useProjectScope,
+  useScreenState,
+} from "./mobile-navigation";
 import {
   CheckCheck,
   GitMerge,
@@ -95,7 +100,7 @@ export function ActivityPanel() {
 function GroupedActivity() {
   const { activity, jobs, projectName, openJob } = useFabriek();
   const { href } = useMobileNavigation();
-  const [scope, setScope] = useScreenState(
+  const [scope, setScope] = useProjectScope(
     href.includes("?") ? null : "activity.scope",
     new URLSearchParams(href.split("?")[1]).get("project") ?? "all",
   );

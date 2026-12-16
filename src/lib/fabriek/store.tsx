@@ -1,3 +1,4 @@
+import { DraftMemory } from "./use-review-draft";
 import { initialFloor, initialModels, type FloorAgents } from "./floor-agents";
 import {
   applySizeLimit,
@@ -533,7 +534,12 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     motionAllowed: sim === "live",
   };
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const [drafts] = useState(() => new Map<string, string>());
+  return (
+    <Ctx.Provider value={value}>
+      <DraftMemory.Provider value={drafts}>{children}</DraftMemory.Provider>
+    </Ctx.Provider>
+  );
 }
 
 export function useFabriek() {

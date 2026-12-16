@@ -11,5 +11,10 @@ export const Route = createFileRoute("/ide")({
 function Page() {
   const { pr } = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <ReviewIDE prId={pr} onSelect={(id) => navigate({ search: { pr: id } })} />;
+  return (
+    <ReviewIDE
+      prId={pr}
+      onSelect={(id) => navigate({ search: id ? { pr: id } : {}, replace: !id })}
+    />
+  );
 }

@@ -1,5 +1,5 @@
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useScreenState, ProjectSelect } from "../mobile-navigation";
+import { useScreenState, useProjectScope, ProjectSelect } from "../mobile-navigation";
 import { Input } from "@/components/ui/input";
 import { Emblem } from "./Emblem";
 
@@ -132,7 +132,7 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
                 <button
                   onClick={() => navigate(definitionId(run.id))}
                   aria-label={"Open definition for " + run.name}
-                  className="ml-auto max-[900px]:min-h-10 flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium text-primary hover:bg-accent"
+                  className="ml-auto max-[900px]:min-h-11 flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium text-primary hover:bg-accent"
                 >
                   <FileStack className="size-3.5" />
                   Definition
@@ -195,7 +195,7 @@ export function Agents({
     defaultFloor,
   } = useFabriek();
   const mobile = useIsMobile();
-  const [scope, setScope] = useScreenState("agents.project", "all");
+  const [scope, setScope] = useProjectScope("agents.project", "all");
   const project = mobile ? scope : desktopProject;
   const [definitions, setDefinitions] = useScreenState("agents.definitions", false);
   const q = search.trim().toLowerCase();

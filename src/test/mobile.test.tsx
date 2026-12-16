@@ -1,6 +1,7 @@
+import { Agents } from "@/components/fabriek/agents/Agents";
 import { expect, it, afterEach, vi } from "vitest";
 import { JobDetail } from "@/components/fabriek/JobDetail";
-import { parentRoute } from "@/components/fabriek/mobile-navigation";
+import { parentRoute, MobileNavigation } from "@/components/fabriek/mobile-navigation";
 import { act, renderHook, render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { FabriekProvider, useFabriek } from "@/lib/fabriek/store";
 import { attentionCount } from "@/lib/fabriek/action-center";
@@ -12,6 +13,8 @@ import { FactoryChatProvider, FactoryChatSurface } from "@/components/fabriek/Fa
 import { MobileAttention } from "@/components/fabriek/MobileAttention";
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ subscribe: () => () => {} }),
+  useRouterState: () => "/jobs",
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));
 
@@ -117,10 +120,14 @@ it("keeps Undo inside the attention dialog after a row disappears", () => {
   window.innerWidth = 390;
   render(
     <FabriekProvider>
-      <MobileAttention />
+      <MobileNavigation>
+        <MobileAttention />
+      </MobileNavigation>
     </FabriekProvider>,
   );
   fireEvent.click(screen.getByLabelText(/Needs your attention, 10/));
+  expect(screen.getAllByText("CI failed").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("Blocked").length).toBeGreaterThan(0);
   fireEvent.click(screen.getByLabelText(/Snooze Migrate settings/));
   fireEvent.click(screen.getByText("For one hour"));
   expect(screen.getByText(/9 actionable across/)).toBeVisible();
@@ -160,4 +167,90 @@ it("retains a change request when a job moves between the sheet and mobile layou
     resize(width);
     expect(screen.getByLabelText("Change request note")).toHaveValue("Please add a test.");
   }
+});
+
+it("keeps an explicit IDE review even when the desktop project conflicts", () => {
+  function Scope() {
+    const { setProject } = useFabriek();
+    return <button onClick={() => setProject("atlas")}>Scope Atlas</button>;
+  }
+  const view = (show: boolean) => (
+    <FabriekProvider>
+      <TooltipProvider>
+        <Scope />
+        {show && <ReviewIDE prId="gh-482" onSelect={() => {}} />}
+      </TooltipProvider>
+    </FabriekProvider>
+  );
+  const page = render(view(false));
+  fireEvent.click(screen.getByText("Scope Atlas"));
+  page.rerender(view(true));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Add retry budget");
+});
+it("clears a deleted project from applied job filters", () => {
+  window.innerWidth = 390;
+  function Delete() {
+    const { deleteProject } = useFabriek();
+    return <button onClick={() => deleteProject("ledger")}>Remove Ledger</button>;
+  }
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <Delete />
+        <JobsTable />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  fireEvent.click(screen.getByText("Filters"));
+  fireEvent.change(screen.getByLabelText("Project filter"), { target: { value: "ledger" } });
+  fireEvent.click(screen.getByText("Apply"));
+  fireEvent.click(screen.getByText("Remove Ledger"));
+  expect(screen.getByText("Improve keyboard navigation")).toBeVisible();
+});
+it("recovers a file draft after switching files when storage is denied", () => {
+  vi.stubGlobal("sessionStorage", {
+    getItem() {
+      throw new DOMException("denied", "SecurityError");
+    },
+  });
+  const page = (file: "task.md" | "rules.md") => (
+    <FabriekProvider>
+      <TooltipProvider>
+        <Agents selected="forge" file={file} navigate={vi.fn()} />
+      </TooltipProvider>
+    </FabriekProvider>
+  );
+  const view = render(page("task.md"));
+  fireEvent.click(screen.getByText("Edit file"));
+  fireEvent.change(screen.getByLabelText("Definition Markdown"), {
+    target: { value: "Edited instructions" },
+  });
+  view.rerender(page("rules.md"));
+  expect(screen.queryByText("Resume edit")).toBeNull();
+  view.rerender(page("task.md"));
+  fireEvent.click(screen.getByText("Resume edit"));
+  expect(screen.getByLabelText("Definition Markdown")).toHaveValue("Edited instructions");
+});
+it("keeps a mobile agent edit in its dialog through preview and cancelled discard", () => {
+  window.innerWidth = 390;
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <Agents selected="forge" file="task.md" navigate={vi.fn()} />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  fireEvent.click(screen.getByText("Edit file"));
+  expect(screen.getByRole("dialog")).toHaveTextContent("task.md");
+  fireEvent.change(screen.getByLabelText("Definition Markdown"), {
+    target: { value: "New instructions" },
+  });
+  fireEvent.click(screen.getByText("Preview diff"));
+  fireEvent.click(screen.getByText("Close"));
+  fireEvent.click(screen.getByText("Keep editing"));
+  fireEvent.click(screen.getByText("Edit Markdown"));
+  expect(screen.getByLabelText("Definition Markdown")).toHaveValue("New instructions");
+  fireEvent.click(screen.getByText("Save v2"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("New instructions")).toBeVisible();
 });

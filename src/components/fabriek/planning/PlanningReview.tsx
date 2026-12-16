@@ -102,7 +102,7 @@ export function PlanningReview({
                 to="/projects/$projectId"
                 params={{ projectId: job.project }}
                 search={{}}
-                className="hover:underline"
+                className="relative max-[900px]:after:absolute max-[900px]:after:inset-x-0 max-[900px]:after:-inset-y-3.5 hover:underline"
               >
                 {projectName(job.project)}
               </Link>
@@ -121,7 +121,7 @@ export function PlanningReview({
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&_svg]:hidden">
           <Button
             variant="outline"
             size="sm"
@@ -145,9 +145,11 @@ export function PlanningReview({
                 .map((r, i) => (
                   <option key={i} value={i + 1}>
                     v{i + 1}
-                    {i === versions.length - 1
-                      ? " · Latest"
-                      : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
+                    {mobile
+                      ? null
+                      : i === versions.length - 1
+                        ? " · Latest"
+                        : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
                   </option>
                 ))
                 .reverse()}
@@ -186,7 +188,7 @@ export function PlanningReview({
                       }}
                       aria-pressed={file === name}
                       className={cn(
-                        "flex items-center gap-2 border-b-2 py-4 font-mono text-sm",
+                        "flex items-center gap-2 border-b-2 py-4 max-[900px]:py-2 font-mono text-sm",
                         file === name
                           ? "border-primary font-semibold text-primary"
                           : "border-transparent text-muted-foreground hover:text-foreground",
@@ -198,7 +200,7 @@ export function PlanningReview({
                   );
                 })}
               </div>
-              <div className="my-1.5 flex rounded-md bg-muted p-0.5">
+              <div className="my-1.5 flex max-[900px]:w-full max-[900px]:[&>button]:flex-1 max-[900px]:[&>button]:justify-center max-[900px]:[&>button]:px-1 rounded-md bg-muted p-0.5">
                 {modes.map(([label, Icon]) => (
                   <button
                     key={label}
@@ -230,60 +232,70 @@ export function PlanningReview({
                 ))}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-              {diff ? (
-                <div className="flex items-center gap-2">
-                  Compare
-                  <select
-                    aria-label="Compare from"
-                    value={base}
-                    className="rounded border bg-card px-2 py-1 text-foreground"
-                    onChange={(e) => setBase(Number(e.target.value))}
-                  >
-                    {versions.slice(0, version - 1).map((_, i) => (
-                      <option value={i + 1} key={i}>
-                        v{i + 1}
-                      </option>
-                    ))}
-                  </select>
-                  →{" "}
-                  <select
-                    aria-label="Compare to"
-                    value={version}
-                    className="rounded border bg-card px-2 py-1 text-foreground"
-                    onChange={(e) => {
-                      setVersion(Number(e.target.value));
-                      setFocus(null);
-                    }}
-                  >
-                    {versions.map(
-                      (_, i) =>
-                        i + 1 > base && (
-                          <option key={i} value={i + 1}>
-                            v{i + 1}
-                          </option>
-                        ),
-                    )}
-                  </select>
-                </div>
-              ) : (
-                <span className="flex items-center gap-1.5">
-                  <PencilLine className="size-3.5" />v{version} · {current.author} ·{" "}
-                  {current.summary}
-                </span>
-              )}
-              {!diff && (
-                <span className="flex items-center gap-1.5">
-                  <MousePointerClick className="size-3.5" />
-                  {mobile
-                    ? focus && !focus.threadId
-                      ? "Tap another line number to extend the selection"
-                      : "Tap a line number to comment"
-                    : "Click or drag line numbers to comment"}
-                </span>
-              )}
-              {diff && <span>{current.summary}</span>}
-            </div>
+            {mobile && !diff ? (
+              <details className="px-3 text-xs text-muted-foreground border-t">
+                <summary className="cursor-pointer leading-5 py-3">
+                  v{version} details ·{" "}
+                  {focus && !focus.threadId
+                    ? "Tap another number to extend"
+                    : "Tap a line number to comment"}
+                </summary>
+                <p className="pb-3">
+                  {current.author} · {current.summary}
+                </p>
+              </details>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                {diff ? (
+                  <div className="flex items-center gap-2">
+                    Compare
+                    <select
+                      aria-label="Compare from"
+                      value={base}
+                      className="rounded border bg-card px-2 py-1 text-foreground"
+                      onChange={(e) => setBase(Number(e.target.value))}
+                    >
+                      {versions.slice(0, version - 1).map((_, i) => (
+                        <option value={i + 1} key={i}>
+                          v{i + 1}
+                        </option>
+                      ))}
+                    </select>
+                    →{" "}
+                    <select
+                      aria-label="Compare to"
+                      value={version}
+                      className="rounded border bg-card px-2 py-1 text-foreground"
+                      onChange={(e) => {
+                        setVersion(Number(e.target.value));
+                        setFocus(null);
+                      }}
+                    >
+                      {versions.map(
+                        (_, i) =>
+                          i + 1 > base && (
+                            <option key={i} value={i + 1}>
+                              v{i + 1}
+                            </option>
+                          ),
+                      )}
+                    </select>
+                  </div>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <PencilLine className="size-3.5" />v{version} · {current.author} ·{" "}
+                    {current.summary}
+                  </span>
+                )}
+                {!diff && (
+                  <span className="flex items-center gap-1.5">
+                    <MousePointerClick className="size-3.5" />
+                    Click or drag line numbers to comment
+                  </span>
+                )}
+                {diff && <span>{current.summary}</span>}
+              </div>
+            )}
           </div>
           {diff ? (
             <RevisionDiff before={versions[base - 1]!.text} after={current.text} />

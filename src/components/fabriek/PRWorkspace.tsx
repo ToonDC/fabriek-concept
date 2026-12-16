@@ -29,18 +29,8 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
   const { openPR, setIdeSearch, project, setProject } = useFabriek();
   const { resolveComment, reviewPR, projectName, sim } = useFabriek();
   const mobile = useIsMobile();
-  const { href, leavePanel, memory } = useMobileNavigation();
-  const draftKey = "pr-note:" + pr.id;
-  const cached = memory?.get(draftKey);
-  const review = useReviewDraft(
-    ["review", pr.project, pr.id],
-    pr.note ?? "",
-    typeof cached === "string" ? cached : undefined,
-  );
-  function clearNote() {
-    memory?.delete(draftKey);
-    review.clear();
-  }
+  const { activePR, leavePanel } = useMobileNavigation();
+  const review = useReviewDraft(["review", pr.project, pr.id], pr.note ?? "");
   const { value: note, change: setNote } = review;
   const { confirm, dialog } = useDiscardDialog();
   const disabled = sim === "disconnected";
@@ -48,7 +38,7 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
   const ready = pr.state === "Ready to merge";
   const outstanding = pr.reviewers.filter((r) => !r.endsWith("· approved"));
   const submit = (verdict: "approved" | "changes") => {
-    clearNote();
+    review.clear();
     reviewPR(pr.id, verdict, note.trim());
     toast.success(verdict === "approved" ? "Review approved" : "Changes requested", {
       description: "Saved in this session.",
@@ -71,7 +61,7 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
       onOpenChange={(open) => {
         if (!open)
           confirm(review.dirty, () => {
-            clearNote();
+            review.clear();
             openPR(null);
           });
       }}
@@ -193,15 +183,13 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
               <h3 className="flex items-center gap-2 font-semibold">
                 <FileDiff className="size-4" />
                 Latest changes
-                {onOpenIDE && (!mobile || !href.startsWith("/ide")) && (
+                {onOpenIDE && (!mobile || activePR !== pr.id) && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="ml-auto"
                     onClick={() => {
-                      if (mobile && !href.startsWith("/ide")) {
-                        if (review.dirty) memory?.set(draftKey, note);
-                        else memory?.delete(draftKey);
+                      if (mobile && activePR !== pr.id) {
                         leavePanel(() => openPR(pr.id));
                       }
                       if (!mobile && project !== "all" && project !== pr.project) setProject("all");

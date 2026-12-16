@@ -3,6 +3,7 @@ import { agentName } from "@/lib/fabriek/data";
 import {
   useMobileNavigation,
   ProjectSelect,
+  useProjectScope,
   useScreenState,
 } from "@/components/fabriek/mobile-navigation";
 import { planningJob } from "@/lib/fabriek/planning/review";
@@ -48,7 +49,7 @@ function Reviews({ href }: { href: string }) {
 
   const mobile = useIsMobile();
   const linked = new URLSearchParams(href.split("?")[1]).get("project");
-  const [scope, setScope] = useScreenState(linked ? null : "reviews.scope", linked ?? "all");
+  const [scope, setScope] = useProjectScope(linked ? null : "reviews.scope", linked ?? "all");
   const [tab, setTab] = useScreenState(linked ? null : "reviews.tab", "Decisions");
   const project = mobile ? scope : desktopProject;
   const visibleJobs = mobile
@@ -127,7 +128,7 @@ function Reviews({ href }: { href: string }) {
                 </span>
                 <Link
                   to="/ide"
-                  className="ml-auto flex items-center gap-2 text-sm font-medium text-primary"
+                  className="ml-auto flex items-center gap-2 text-sm font-medium text-primary max-[900px]:min-h-11"
                 >
                   Review IDE <ArrowRight className="size-4" />
                 </Link>
@@ -275,7 +276,7 @@ function Reviews({ href }: { href: string }) {
                         </span>{" "}
                         <button
                           onClick={() => openJob(jobId)}
-                          className="font-mono text-[11px] text-primary underline-offset-2 hover:underline"
+                          className="max-[900px]:min-h-11 font-mono text-[11px] text-primary underline-offset-2 hover:underline"
                         >
                           {jobId}
                         </button>
@@ -294,7 +295,7 @@ function Reviews({ href }: { href: string }) {
                         {e.jobId && (
                           <button
                             onClick={() => openJob(e.jobId!)}
-                            className="font-mono text-[11px] text-primary underline-offset-2 hover:underline"
+                            className="max-[900px]:min-h-11 font-mono text-[11px] text-primary underline-offset-2 hover:underline"
                           >
                             {e.jobId}
                           </button>

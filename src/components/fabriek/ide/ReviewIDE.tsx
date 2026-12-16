@@ -1,9 +1,14 @@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
-import { ProjectSelect, useScreenState } from "../mobile-navigation";
+import {
+  ProjectSelect,
+  useProjectScope,
+  useMobileNavigation,
+  useScreenState,
+} from "../mobile-navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,6 +24,7 @@ import {
   MessageSquare,
   PanelRight,
   SquareCode,
+  SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFabriek } from "@/lib/fabriek/store";
@@ -28,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, LoadingRows, StateBanner } from "../StateViews";
 import { CodeDiff, Stats, threadFocus, type CodeFocus } from "./CodeDiff";
 
-type Selection = { prId: string | undefined; onSelect: (id: string) => void };
+type Selection = { prId: string | undefined; onSelect: (id: string | undefined) => void };
 
 function PullRequests({ prs, prId, onSelect }: Selection & { prs: PullRequest[] }) {
   const { projectName } = useFabriek();
@@ -93,18 +99,6 @@ function PullRequests({ prs, prId, onSelect }: Selection & { prs: PullRequest[] 
           Sample worktrees
         </p>
       </nav>
-      <select
-        className="w-full min-w-0 border-b bg-muted p-3 text-sm min-[900px]:hidden"
-        aria-label="Choose pull request"
-        value={prId}
-        onChange={(e) => onSelect(e.target.value)}
-      >
-        {prs.map((p) => (
-          <option key={p.id} value={p.id}>
-            {projectName(p.project)} {p.ref} · {p.title}
-          </option>
-        ))}
-      </select>
     </>
   );
 }
@@ -290,6 +284,7 @@ function Threads({
 function Workspace({ pr }: { pr: PullRequest }) {
   const { projectName, openPR, comparisons, setComparison } = useFabriek();
   const mobile = useIsMobile();
+  const [details, setDetails] = useState(false);
   const [panel, setPanel] = useState<"commits" | "threads" | null>(null);
   const [showInspector, setInspector] = useState(true);
   const [focus, select] = useState<CodeFocus | null>(null);
@@ -322,12 +317,14 @@ function Workspace({ pr }: { pr: PullRequest }) {
   );
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 max-[900px]:px-3 max-[900px]:py-2 max-[900px]:gap-1">
+        <div className="min-w-0 max-[900px]:w-full">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <strong className="text-primary">
-              {projectName(pr.project)} · {pr.ref}
-            </strong>
+            {!mobile && (
+              <strong className="text-primary">
+                {projectName(pr.project)} · {pr.ref}
+              </strong>
+            )}
             <span>{pr.state}</span>
             <span
               className={cn(
@@ -343,14 +340,29 @@ function Workspace({ pr }: { pr: PullRequest }) {
               CI {pr.ci.toLowerCase()}
             </span>
           </div>
-          <h1 className="my-1 text-lg font-semibold leading-snug">{pr.title}</h1>
-          <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-            <GitBranch className="size-3.5" />
-            main <ArrowLeft className="size-3.5" />
-            <span className="break-all text-primary">{tree.branch}</span>
-          </div>
+          <h1 className="my-1 text-lg font-semibold leading-snug">
+            {mobile ? (
+              <button
+                className="text-left w-full flex items-center justify-between gap-2"
+                aria-expanded={details}
+                onClick={() => setDetails(!details)}
+              >
+                {pr.title}
+                <ChevronRight size={18} className={cn("shrink-0", details && "rotate-90")} />
+              </button>
+            ) : (
+              pr.title
+            )}
+          </h1>
+          {(!mobile || details) && (
+            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+              <GitBranch className="size-3.5" />
+              main <ArrowLeft className="size-3.5" />
+              <span className="break-all text-primary">{tree.branch}</span>
+            </div>
+          )}
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="ide-controls flex items-center gap-2 flex-wrap max-[900px]:gap-1">
           {pr.state !== "Draft" && (
             <Button size="sm" onClick={() => openPR(pr.id)}>
               <GitPullRequest />
@@ -472,33 +484,104 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
   const {
     prs,
     project: desktopProject,
+    setProject,
     ideSearch: desktopSearch,
     projectName,
     sim,
     setIdeSearch: desktopSetSearch,
   } = useFabriek();
   const mobile = useIsMobile();
-  const [scope, setScope] = useScreenState(prId ? null : "ide.project", "all");
-  const [query, setQuery] = useScreenState(prId ? null : "ide.search", "");
-  const project = mobile ? scope : desktopProject;
-  const ideSearch = mobile ? query : desktopSearch;
-  const setIdeSearch = mobile ? setQuery : desktopSetSearch;
-  if (sim === "loading") return <LoadingRows />;
-  const q = ideSearch.trim().toLowerCase();
-  const matches = prs.filter(
-    (p) =>
-      (!mobile || sim !== "empty") &&
+  const [showFilters, setShowFilters] = useState(false);
+  const { setActivePR } = useMobileNavigation();
+  const [savedScope, setScope] = useProjectScope(prId ? null : "ide.project", "all");
+  const [savedQuery, setQuery] = useScreenState(prId ? null : "ide.search", "");
+  const target = prs.find((p) => p.id === prId);
+  const missing = !!prId && !target;
+  function matchesFilters(p: PullRequest, project: string, search: string) {
+    const text = search.trim().toLowerCase();
+    return (
       (project === "all" || project === p.project) &&
       [p.title, p.ref, projectName(p.project), worktrees[p.id]!.branch].some((field) =>
-        field.toLowerCase().includes(q),
-      ),
-  );
-  const missing = mobile && !!prId && !prs.some((p) => p.id === prId);
-  const pr = missing ? undefined : (matches.find((p) => p.id === prId) ?? matches[0]);
+        field.toLowerCase().includes(text),
+      )
+    );
+  }
+  // Opening a different PR from the bell temporarily bypasses incompatible
+  // filters. Leave the saved values intact so Back can restore the list.
+  const suspended = target && !matchesFilters(target, savedScope, savedQuery);
+  const scope = suspended ? "all" : savedScope;
+  const query = suspended ? "" : savedQuery;
+  function filter(project: string, search: string) {
+    setScope(project);
+    setQuery(search);
+    if (target && !matchesFilters(target, project, search)) onSelect(undefined);
+  }
+  const project = mobile ? scope : desktopProject;
+  const search = mobile ? query : desktopSearch;
+  const q = search.trim();
+  const matches = prs.filter((p) => matchesFilters(p, project, search));
+  const pr =
+    sim === "loading" || (mobile && sim === "empty") ? undefined : prId ? target : matches[0];
+  const lastDesktopMatch = useRef<string | undefined>(undefined);
+  const included = !!pr && matches.includes(pr);
+  useLayoutEffect(() => {
+    // Desktop filters live in the global toolbar. Distinguish toolbar edits
+    // from arriving at a linked review or crossing the layout breakpoint.
+    if (mobile || !prId || !pr || included) {
+      lastDesktopMatch.current = !mobile && included ? prId : undefined;
+      return;
+    }
+    if (lastDesktopMatch.current === prId) {
+      onSelect(undefined);
+      return;
+    }
+    if (desktopProject !== "all" && desktopProject !== pr.project) setProject("all");
+    if (desktopSearch) desktopSetSearch("");
+  }, [
+    prId,
+    pr,
+    included,
+    mobile,
+    desktopProject,
+    desktopSearch,
+    setProject,
+    desktopSetSearch,
+    onSelect,
+  ]);
+  useLayoutEffect(() => {
+    setActivePR?.(pr?.id);
+    return () => setActivePR?.(undefined);
+  }, [pr?.id, setActivePR]);
+  if (sim === "loading") return <LoadingRows />;
   return (
     <>
       <StateBanner />
-      {mobile && (
+      {mobile && pr && (
+        <div className="flex min-w-0 gap-2 mb-2">
+          <select
+            className="mobile-select flex-1"
+            aria-label="Choose pull request"
+            value={pr.id}
+            onChange={(e) => onSelect(e.target.value)}
+          >
+            {matches.map((p) => (
+              <option key={p.id} value={p.id}>
+                {projectName(p.project)} {p.ref} · {p.title}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            <SlidersHorizontal />
+            Filters{q || scope !== "all" ? " •" : ""}
+          </Button>
+        </div>
+      )}
+      {mobile && (showFilters || !pr) && (
         <div className="grid gap-2 mb-2 grid-cols-2">
           <Input
             type="search"
@@ -506,9 +589,9 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
             placeholder="Search PRs…"
             className="bg-card min-w-0 h-11"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => filter(scope, e.target.value)}
           />
-          <ProjectSelect value={scope} onChange={setScope} />
+          <ProjectSelect value={scope} onChange={(value) => filter(value, query)} />
         </div>
       )}
       {pr ? (
@@ -516,7 +599,7 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
           aria-label="Review IDE"
           className="panel grid min-w-0 grid-cols-1 min-[900px]:overflow-hidden min-[900px]:grid-cols-[216px_minmax(0,1fr)] lg:h-[calc(100dvh-90px)] lg:min-h-[560px] xl:grid-cols-[262px_minmax(0,1fr)]"
         >
-          <PullRequests prs={matches} prId={pr.id} onSelect={onSelect} />
+          {!mobile && <PullRequests prs={matches} prId={pr.id} onSelect={onSelect} />}
           <Workspace key={pr.id} pr={pr} />
         </section>
       ) : (
@@ -533,7 +616,10 @@ export function ReviewIDE({ prId, onSelect }: Selection) {
               <Button onClick={() => onSelect(prs[0]!.id)}>View available PR</Button>
             ) : (
               q && (
-                <Button variant="outline" onClick={() => setIdeSearch("")}>
+                <Button
+                  variant="outline"
+                  onClick={() => (mobile ? filter("all", "") : desktopSetSearch(""))}
+                >
                   Show all pull requests
                 </Button>
               )

@@ -1,5 +1,10 @@
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ProjectSelect, useMobileNavigation, useScreenState } from "./mobile-navigation";
+import {
+  ProjectSelect,
+  useProjectScope,
+  useMobileNavigation,
+  useScreenState,
+} from "./mobile-navigation";
 import {
   Dialog,
   DialogHeader,
@@ -48,23 +53,32 @@ export function JobsTable() {
   const { href } = useMobileNavigation();
   return <JobResults key={href} href={href} />;
 }
-const defaults = {
-  project: "all",
+const defaultOptions = {
   station: null as StationId | null,
   lifecycle: "all" as "all" | Lifecycle,
   sortKey: "updated" as SortKey,
   sortAsc: true,
 };
+const defaults = { ...defaultOptions, project: "all" };
 function JobResults({ href }: { href: string }) {
   const mobile = useIsMobile();
   const store = useFabriek();
   const { setStation, openJob, sim, projectName } = store;
   const params = new URLSearchParams(href.split("?")[1]);
-  const [filters, setFilters] = useScreenState(params.has("project") ? null : "jobs.filters", {
-    ...defaults,
-    project: params.get("project") ?? "all",
+  const [project, setScope] = useProjectScope(
+    params.has("project") ? null : "jobs.project",
+    params.get("project") ?? "all",
+  );
+  const [options, setOptions] = useScreenState(params.has("project") ? null : "jobs.filters", {
+    ...defaultOptions,
     station: stations.find((s) => s.id === params.get("station"))?.id ?? null,
   });
+  const filters = { ...options, project };
+  function setFilters(next: typeof filters) {
+    const { project, ...rest } = next;
+    setScope(project);
+    setOptions(rest);
+  }
   const [draft, setDraft] = useState(filters);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useScreenState(params.has("project") ? null : "jobs.search", "");

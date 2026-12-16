@@ -151,6 +151,56 @@ function JobToken({ job, motion }: { job: Job; motion: boolean }) {
       </dl>
     </>
   );
+  if (mobile)
+    return (
+      <div
+        className={cn(
+          "flex items-center rounded-lg border-l-[3px] bg-muted/50",
+          running
+            ? "border-running"
+            : blocked
+              ? "border-danger bg-danger-soft/40"
+              : "border-border",
+        )}
+      >
+        <button
+          className="flex-1 min-w-0 text-left p-2.5"
+          aria-label={`Open ${job.id}: ${job.title}`}
+          onClick={() => openJob(job.id)}
+        >
+          <span className="block text-xs text-muted-foreground">
+            <span className="font-mono">{job.id}</span> · {agentName(job.agent)}
+          </span>
+          <span className="mt-1 block font-semibold text-sm">{job.title}</span>
+          {job.lineHold && <span className="text-xs text-warning">{job.lineHold}</span>}
+        </button>
+        <Dialog>
+          <DialogTrigger
+            className="shrink-0 flex flex-col gap-1 items-center px-2 min-h-11 justify-center text-xs"
+            aria-label={"Show timing details for " + job.title}
+          >
+            <span
+              className={cn(
+                "font-semibold",
+                blocked ? "text-danger" : running ? "text-running" : "text-muted-foreground",
+              )}
+            >
+              {stateLabel}
+            </span>
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <Clock3 size={13} />
+              {compactDuration(stateMinutes)}
+            </span>
+          </DialogTrigger>
+          <DialogContent aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>Job timing</DialogTitle>
+            </DialogHeader>
+            <div className="p-4">{timing}</div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
   return (
     <div
       className={cn(
@@ -173,45 +223,27 @@ function JobToken({ job, motion }: { job: Job; motion: boolean }) {
           aria-hidden="true"
         />
         <span className="font-mono text-[10px] font-medium text-muted-foreground">{job.id}</span>
-        {mobile ? (
-          <Dialog>
-            <DialogTrigger
-              className="ml-auto flex gap-1 items-center px-2 min-h-11 text-xs text-primary"
-              aria-label={"Show timing details for " + job.title}
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              onClick={(e) => e.stopPropagation()}
+              className={cn(
+                "ml-auto inline-flex h-6 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium tabular-nums transition-colors",
+                "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                running && "text-running",
+                blocked && "text-danger",
+              )}
+              aria-label={`${timingLabel} for ${fullDuration(stateMinutes)}. Show timing details for ${job.title}`}
             >
-              <Clock3 size={15} />
-              {stateLabel} · {compactDuration(stateMinutes)}
-            </DialogTrigger>
-            <DialogContent aria-describedby={undefined}>
-              <DialogHeader>
-                <DialogTitle>Job timing</DialogTitle>
-              </DialogHeader>
-              <div className="p-4">{timing}</div>
-            </DialogContent>
-          </Dialog>
-        ) : (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                onClick={(e) => e.stopPropagation()}
-                className={cn(
-                  "ml-auto inline-flex h-6 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium tabular-nums transition-colors",
-                  "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  running && "text-running",
-                  blocked && "text-danger",
-                )}
-                aria-label={`${timingLabel} for ${fullDuration(stateMinutes)}. Show timing details for ${job.title}`}
-              >
-                <Clock3 className="size-3.5" aria-hidden="true" />
-                {compactDuration(stateMinutes)}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 p-3" onClick={(e) => e.stopPropagation()}>
-              {timing}
-            </PopoverContent>
-          </Popover>
-        )}
+              <Clock3 className="size-3.5" aria-hidden="true" />
+              {compactDuration(stateMinutes)}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-72 p-3" onClick={(e) => e.stopPropagation()}>
+            {timing}
+          </PopoverContent>
+        </Popover>
       </div>
       <button
         type="button"

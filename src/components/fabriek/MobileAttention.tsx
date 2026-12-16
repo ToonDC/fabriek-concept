@@ -1,4 +1,4 @@
-import { Bell, ChevronRight } from "lucide-react";
+import { Bell, ChevronRight, CircleAlert } from "lucide-react";
 import { useState, useRef } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetHeader, SheetTrigger } from "@/components/ui/sheet";
 import { attentionCount, type ActionItem } from "@/lib/fabriek/action-center";
@@ -7,14 +7,14 @@ import { useMobileNavigation } from "./mobile-navigation";
 import { SnoozeControl, SampleUpdate } from "./SnoozeControl";
 
 export function MobileAttention() {
-  const { queue, snoozedItems, projectName, openAction, dismiss, wake, sim } = useFabriek();
-  const { href } = useMobileNavigation();
-  const [origin, setOrigin] = useState<string>();
+  const { queue, snoozedItems, projectName, openAction, dismiss, wake, sim, prs } = useFabriek();
+  const { attention, setAttention } = useMobileNavigation();
   const [section, setSection] = useState("Actionable");
   const [source, setSource] = useState("All sources");
   const [lastSnoozed, setLastSnoozed] = useState<string>();
   const undo = snoozedItems.find((item) => item.id === lastSnoozed);
   const scroll = useRef(0);
+  const failedChecks = new Set(prs.filter((pr) => pr.ci === "Failed").map((pr) => pr.id));
   const total = sim === "loading" ? "…" : attentionCount(queue);
   const filtered = (items: ActionItem[]) =>
     items.filter((i) => source === "All sources" || i.source === source);
@@ -32,7 +32,7 @@ export function MobileAttention() {
   }
   return (
     <Sheet
-      open={origin === href}
+      open={attention}
       onOpenChange={(open) => {
         if (open) {
           setLastSnoozed(undefined);
@@ -40,7 +40,7 @@ export function MobileAttention() {
           setSource("All sources");
           scroll.current = 0;
         }
-        setOrigin(open ? href : undefined);
+        setAttention(open);
       }}
     >
       <SheetTrigger
@@ -119,7 +119,13 @@ export function MobileAttention() {
                 {items.map((i) => (
                   <article key={i.id} className="px-3 pt-3">
                     <button className="w-full text-left text-sm" onClick={() => openAction(i)}>
-                      <span className="text-xs text-primary font-medium">
+                      <span className="flex flex-wrap items-center gap-1 text-xs text-primary font-medium">
+                        {(i.blocked || failedChecks.has(i.id)) && (
+                          <strong className="inline-flex items-center gap-1 rounded bg-warning-soft px-1.5 py-0.5 text-warning">
+                            <CircleAlert size={14} />
+                            {i.blocked ? "Blocked" : "CI failed"}
+                          </strong>
+                        )}
                         {i.source}
                         {i.kind === "job" ? " · " + i.id : ""}
                         {i.lane === "Ready to merge" && " · Ready to merge"}
