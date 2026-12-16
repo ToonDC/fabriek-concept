@@ -18,8 +18,15 @@ export const Route = createFileRoute("/activity")({
 function Page() {
   return (
     <div>
-      <PageHeader title="Activity" description="Fictional event stream from stations and agents." />
-      <div className="panel"><ActivityList /></div>
+      <div className="max-[900px]:hidden">
+        <PageHeader
+          title="Activity"
+          description="Fictional event stream from stations and agents."
+        />
+      </div>
+      <div className="min-[900px]:panel">
+        <ActivityList />
+      </div>
     </div>
   );
 }

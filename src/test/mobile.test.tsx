@@ -28,3 +28,26 @@ it("counts unique actionable items and restores waiting items quietly", () => {
   expect(attentionCount(result.current.queue)).toBe(10);
   expect(attentionCount([])).toBe(0);
 });
+
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { JobsTable } from "@/components/fabriek/JobsTable";
+it("applies mobile filters only on Apply", () => {
+  window.innerWidth = 390;
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <JobsTable />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  const filters = () => fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  filters();
+  fireEvent.change(screen.getByLabelText("Project filter"), { target: { value: "ledger" } });
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.getByText("Improve keyboard navigation")).toBeVisible();
+  filters();
+  fireEvent.change(screen.getByLabelText("Project filter"), { target: { value: "ledger" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+  expect(screen.queryByText("Improve keyboard navigation")).toBeNull();
+  expect(screen.getByText("Migrate settings to TOML")).toBeVisible();
+});

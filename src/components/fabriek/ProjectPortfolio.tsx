@@ -1,3 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useScreenState } from "./mobile-navigation";
+import { useDiscardDialog } from "./DiscardDialog";
+import { ChevronRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -34,7 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ProjectSettings } from "./ProjectSettings";
-import { ActionCenter } from "./ActionCenter";
+import { ActionCenter, RecentChanges } from "./ActionCenter";
 import { StateBanner } from "./StateViews";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +63,18 @@ export function ProjectPortfolio() {
   const [name, setName] = useState("");
   const [repo, setRepo] = useState("");
   const [ticket, setTicket] = useState("");
-  const [query, setQuery] = useState("");
+  const mobile = useIsMobile();
+  const [query, setQuery] = useScreenState("projects.search", "");
+  const { dialog, confirm } = useDiscardDialog();
+  const cancel = () =>
+    confirm(
+      mobile &&
+        (name !== (editing?.name ?? "") ||
+          repo !== (editing?.repo ?? "") ||
+          ticket !== (editing?.jiraTicket ?? "")),
+      () => setOpen(false),
+    );
+  const [options, setOptions] = useState<Project | null>(null);
   const edit = (p: Project | null) => {
     setEditing(p);
     setName(p?.name ?? "");
@@ -82,34 +97,54 @@ export function ProjectPortfolio() {
         );
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 font-mono text-[10px] uppercase text-primary">Fabriek · portfolio</p>
-          <h1 className="text-2xl font-semibold">Projects</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {projects.length} projects · {jobs.filter((j) => j.work === "running").length} tasks
-            running · {jobs.filter((j) => j.work === "blocked").length} blocked
-          </p>
+      {mobile ? (
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="text-xs text-muted-foreground">
+            <strong className="block text-foreground text-base">
+              {sim === "empty" ? 0 : projects.length} projects
+            </strong>
+            {sim === "empty"
+              ? "No active jobs"
+              : jobs.filter((j) => j.work === "running").length +
+                " running · " +
+                jobs.filter((j) => j.work === "blocked").length +
+                " blocked"}
+          </div>
+          <Button className="h-11" onClick={() => edit(null)}>
+            <Plus />
+            New project
+          </Button>
         </div>
-        <Button size="sm" onClick={() => edit(null)}>
-          <Plus />
-          New project
-        </Button>
-      </div>
+      ) : (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="mb-1 font-mono text-[10px] uppercase text-primary">Fabriek · portfolio</p>
+            <h1 className="text-2xl font-semibold">Projects</h1>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {projects.length} projects · {jobs.filter((j) => j.work === "running").length} tasks
+              running · {jobs.filter((j) => j.work === "blocked").length} blocked
+            </p>
+          </div>
+          <Button size="sm" onClick={() => edit(null)}>
+            <Plus />
+            New project
+          </Button>
+        </div>
+      )}
       <StateBanner />
       {settingsProject && (
         <ProjectSettings project={settingsProject} close={() => setSettingsId(null)} />
       )}
-      <ActionCenter />
+      {!mobile && <ActionCenter />}
       <Input
         aria-label="Search projects"
         placeholder="Find a project…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="mb-3 h-9"
+        className="mb-3 h-9 max-[900px]:h-11 max-[900px]:bg-card"
       />
       <div aria-label="Project portfolio">
-        <div className="mb-2 flex items-center justify-between border-b pb-2">
+        <div className="max-[900px]:hidden mb-2 flex items-center justify-between border-b pb-2">
           <h2 className="text-sm font-semibold">Project overview</h2>
           <span className="text-xs text-muted-foreground">{queue.length} actions waiting</span>
         </div>
@@ -125,6 +160,65 @@ export function ProjectPortfolio() {
             const blocked = active.filter((j) => j.work === "blocked").length;
             const running = active.filter((j) => j.work === "running").length;
             const prs = projectPRs(requests, p.id);
+            if (mobile) {
+              const pending = queue.filter(
+                (i) => i.project === p.id && i.lane !== "Waiting on others",
+              ).length;
+              const status = lines[p.id]?.held
+                ? lines[p.id]?.label
+                : pending
+                  ? "Waiting on you"
+                  : blocked
+                    ? "Blocked"
+                    : running
+                      ? "Running"
+                      : "Idle";
+              return (
+                <article key={p.id} className="mobile-list mb-2.5 flex items-center">
+                  <Link
+                    className="flex-1 min-w-0 px-3.5 py-3 block"
+                    to="/projects/$projectId"
+                    params={{ projectId: p.id }}
+                    search={{}}
+                  >
+                    <span className="flex items-center gap-2 font-semibold">
+                      {p.name}
+                      <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+                    </span>
+                    <span
+                      className={cn(
+                        "flex items-center gap-1.5 mt-1 text-[13px] font-medium",
+                        pending || blocked || lines[p.id]?.held ? "text-warning" : "text-primary",
+                      )}
+                    >
+                      <CircleDot size={13} />
+                      {status}
+                    </span>
+                    <span className="block mt-1 text-xs text-muted-foreground">
+                      {running} running · {prs.open} open PRs
+                      {prs.readyToMerge > 0 && " · " + prs.readyToMerge + " ready"}
+                    </span>
+                  </Link>
+                  <div className="pr-1 text-muted-foreground !border-0">
+                    <button
+                      aria-label={"Project settings for " + p.name}
+                      className="touch-icon"
+                      onClick={() => setSettingsId(p.id)}
+                    >
+                      <Settings2 size={18} />
+                    </button>
+                    <button
+                      className="touch-icon"
+                      aria-label={"Manage " + p.name}
+                      onClick={() => setOptions(p)}
+                    >
+                      <MoreHorizontal size={19} />
+                    </button>
+                  </div>
+                </article>
+              );
+            }
+
             return (
               <article key={p.id} className="mb-3 rounded-md border bg-card p-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -287,40 +381,92 @@ export function ProjectPortfolio() {
             </Button>
           </div>
         )}
-        <section className="mt-7" aria-label="Completed actions">
-          <h2 className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <CheckCircle2 className="size-3.5" />
-            Completed
-          </h2>
-          {sim !== "loading" &&
-            jobs
-              .filter((j) => j.lifecycle === "completed" && shown.some((p) => p.id === j.project))
-              .map((job) => (
-                <div
-                  key={job.id}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs text-muted-foreground"
-                >
-                  <span className="min-w-0 flex-1">{job.title}</span>
-                  <span className="text-[11px]">
-                    {projects.find((p) => p.id === job.project)?.name} · {job.updated}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-1 text-muted-foreground"
-                    aria-label={`View completed ${job.id}`}
-                    onClick={() => openJob(job.id)}
+        {mobile ? (
+          <>
+            <details className="mobile-list mb-3 text-sm p-3">
+              <summary className="font-semibold">Completed</summary>
+              {jobs
+                .filter((j) => j.lifecycle === "completed" && shown.some((p) => p.id === j.project))
+                .map((j) => (
+                  <button
+                    key={j.id}
+                    className="block w-full text-left py-3"
+                    onClick={() => openJob(j.id)}
                   >
-                    <ArrowRight />
-                  </Button>
-                </div>
-              ))}
-          {sim === "empty" && (
-            <p className="text-xs text-muted-foreground">No completed actions yet.</p>
-          )}
-        </section>
+                    {j.title} · {j.updated}
+                  </button>
+                ))}
+            </details>
+            <RecentChanges />
+          </>
+        ) : (
+          <section className="mt-7" aria-label="Completed actions">
+            <h2 className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <CheckCircle2 className="size-3.5" />
+              Completed
+            </h2>
+            {sim !== "loading" &&
+              jobs
+                .filter((j) => j.lifecycle === "completed" && shown.some((p) => p.id === j.project))
+                .map((job) => (
+                  <div
+                    key={job.id}
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-xs text-muted-foreground"
+                  >
+                    <span className="min-w-0 flex-1">{job.title}</span>
+                    <span className="text-[11px]">
+                      {projects.find((p) => p.id === job.project)?.name} · {job.updated}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1 text-muted-foreground"
+                      aria-label={`View completed ${job.id}`}
+                      onClick={() => openJob(job.id)}
+                    >
+                      <ArrowRight />
+                    </Button>
+                  </div>
+                ))}
+            {sim === "empty" && (
+              <p className="text-xs text-muted-foreground">No completed actions yet.</p>
+            )}
+          </section>
+        )}
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={!!options} onOpenChange={() => setOptions(null)}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{options?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="mobile-list m-4">
+            <button
+              className="block w-full text-left p-4"
+              onClick={() => {
+                edit(options);
+                setOptions(null);
+              }}
+            >
+              Edit project
+            </button>
+            <button
+              className="block w-full text-left p-4 text-danger"
+              onClick={() => {
+                setDeleting(options);
+                setOptions(null);
+              }}
+            >
+              Delete project
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          if (!v) cancel();
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editing ? "Edit project" : "New project"}</DialogTitle>
@@ -362,7 +508,7 @@ export function ProjectPortfolio() {
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <Button type="button" variant="outline" onClick={cancel}>
                 Cancel
               </Button>
               <Button type="submit" disabled={!name.trim()}>
@@ -370,6 +516,7 @@ export function ProjectPortfolio() {
               </Button>
             </DialogFooter>
           </form>
+          {dialog}
         </DialogContent>
       </Dialog>
       <Dialog

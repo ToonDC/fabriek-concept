@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Gavel, Loader, ListChecks, Settings2 } from "lucide-react";
@@ -68,6 +70,7 @@ function Stat({
 }
 
 function Overview() {
+  const mobile = useIsMobile();
   const { visibleJobs, sim, setProject, setStation, projects } = useFabriek();
   const { projectId } = Route.useParams();
   const { station: selectedStation } = Route.useSearch();
@@ -77,7 +80,15 @@ function Overview() {
     setProject(projectId);
     setStation(stations.find((s) => s.id === selectedStation)?.id ?? null);
   }, [projectId, selectedStation, setProject, setStation]);
-  if (!currentProject) return <div className="py-12 text-center">Project not found</div>;
+  if (!currentProject)
+    return (
+      <div className="py-12 text-center">
+        Project not found
+        <Link className="block p-3 text-primary" to="/">
+          View projects
+        </Link>
+      </div>
+    );
   const onLine = visibleJobs.filter(
     (j) => j.lifecycle !== "completed" && j.lifecycle !== "cancelled",
   );
@@ -87,23 +98,37 @@ function Overview() {
   const integratedToday = visibleJobs.filter((j) => j.completedToday).length;
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="Project overview"
-        title={currentProject.name}
-        actions={
+    <div className="space-y-5 max-[900px]:space-y-3">
+      {mobile ? (
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="font-bold text-xl [overflow-wrap:anywhere]">{currentProject.name}</h1>
           <Button
+            className="size-11"
+            aria-label="Project settings"
             variant="outline"
-            aria-haspopup="dialog"
-            disabled={sim === "loading" || sim === "empty"}
             onClick={() => setSettings("limits")}
           >
             <Settings2 />
-            Project settings
           </Button>
-        }
-        description={currentProject.repo || "No working directory"}
-      />
+        </div>
+      ) : (
+        <PageHeader
+          eyebrow="Project overview"
+          title={currentProject.name}
+          actions={
+            <Button
+              variant="outline"
+              aria-haspopup="dialog"
+              disabled={sim === "loading" || sim === "empty"}
+              onClick={() => setSettings("limits")}
+            >
+              <Settings2 />
+              Project settings
+            </Button>
+          }
+          description={currentProject.repo || "No working directory"}
+        />
+      )}
       <StateBanner />
       {sim !== "loading" && sim !== "empty" && <ProjectLineBar project={currentProject} />}
       {settings && (
@@ -120,6 +145,28 @@ function Overview() {
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="panel h-[68px] animate-pulse bg-muted/40" />
           ))}
+        </div>
+      ) : mobile ? (
+        <div className="mobile-list flex flex-wrap justify-around items-center p-2 text-xs gap-2 text-muted-foreground">
+          {[
+            ["Running", running],
+            ["Blocked", blocked],
+            ["Integrated today", integratedToday],
+          ].map(([label, count]) => (
+            <span className="text-center" key={label}>
+              <strong className="block text-lg text-foreground">{count}</strong>
+              {label}
+            </span>
+          ))}
+          <Link to="/reviews" search={{ project: projectId }} className="text-center text-primary">
+            <strong className="block text-lg">
+              {
+                visibleJobs.filter((j) => ["decision", "renewal"].includes(j.attention?.kind ?? ""))
+                  .length
+              }
+            </strong>
+            Decisions
+          </Link>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Line summary">
@@ -138,7 +185,7 @@ function Overview() {
 
       <FactoryFloor project={currentProject} editAgents={() => setSettings("agents")} />
 
-      <ActivityPanel />
+      {!mobile && <ActivityPanel />}
     </div>
   );
 }

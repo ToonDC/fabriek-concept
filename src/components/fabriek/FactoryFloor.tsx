@@ -1,3 +1,13 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useEffect } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import type { Assignment } from "@/lib/fabriek/floor-agents";
 import { Emblem } from "./agents/Emblem";
@@ -89,8 +99,58 @@ function JobToken({ job, motion }: { job: Job; motion: boolean }) {
   const agent = agents.find((a) => a.id === job.agent && a.job === job.id);
   const project = projects.find((p) => p.id === job.project);
   const branch = jobDetails[job.id]?.candidate?.branch ?? project?.branch ?? "Not available";
+  const mobile = useIsMobile();
   const currentStations = job.stages.map(stationName).join(" + ");
 
+  const timing = (
+    <>
+      <div className="mb-3">
+        <div className="text-sm font-semibold">
+          {timingLabel} for {fullDuration(stateMinutes)}
+        </div>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground">{job.title}</div>
+      </div>
+      <dl className="space-y-2.5 text-xs">
+        <div className="flex items-start gap-2">
+          <Clock3 className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <dt className="text-muted-foreground">Current station</dt>
+            <dd className="mt-0.5 font-medium">{currentStations}</dd>
+          </div>
+        </div>
+        <div className="flex items-start gap-2">
+          <Bot className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <dt className="text-muted-foreground">Worker</dt>
+            <dd className="mt-0.5 font-medium">
+              {agentName(job.agent)}
+              {agent ? ` · ${agent.role}` : ""}
+            </dd>
+          </div>
+        </div>
+        <div className="flex items-start gap-2">
+          <GitBranch
+            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Branch</dt>
+            <dd className="mt-0.5 break-all font-mono text-[11px]">{branch}</dd>
+          </div>
+        </div>
+        <div className="flex items-start gap-2">
+          <RefreshCcw
+            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <div>
+            <dt className="text-muted-foreground">Last update</dt>
+            <dd className="mt-0.5 font-medium">{job.updated}</dd>
+          </div>
+        </div>
+      </dl>
+    </>
+  );
   return (
     <div
       className={cn(
@@ -113,77 +173,45 @@ function JobToken({ job, motion }: { job: Job; motion: boolean }) {
           aria-hidden="true"
         />
         <span className="font-mono text-[10px] font-medium text-muted-foreground">{job.id}</span>
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              className={cn(
-                "ml-auto inline-flex h-6 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium tabular-nums transition-colors",
-                "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                running && "text-running",
-                blocked && "text-danger",
-              )}
-              aria-label={`${timingLabel} for ${fullDuration(stateMinutes)}. Show timing details for ${job.title}`}
+        {mobile ? (
+          <Dialog>
+            <DialogTrigger
+              className="ml-auto flex gap-1 items-center px-2 min-h-11 text-xs text-primary"
+              aria-label={"Show timing details for " + job.title}
             >
-              <Clock3 className="size-3.5" aria-hidden="true" />
-              {compactDuration(stateMinutes)}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-3" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3">
-              <div className="text-sm font-semibold">
-                {timingLabel} for {fullDuration(stateMinutes)}
-              </div>
-              <div className="mt-0.5 truncate text-xs text-muted-foreground">{job.title}</div>
-            </div>
-            <dl className="space-y-2.5 text-xs">
-              <div className="flex items-start gap-2">
-                <Clock3
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-muted-foreground">Current station</dt>
-                  <dd className="mt-0.5 font-medium">{currentStations}</dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2">
-                <Bot
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-muted-foreground">Worker</dt>
-                  <dd className="mt-0.5 font-medium">
-                    {agentName(job.agent)}
-                    {agent ? ` · ${agent.role}` : ""}
-                  </dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2">
-                <GitBranch
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <dt className="text-muted-foreground">Branch</dt>
-                  <dd className="mt-0.5 break-all font-mono text-[11px]">{branch}</dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2">
-                <RefreshCcw
-                  className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div>
-                  <dt className="text-muted-foreground">Last update</dt>
-                  <dd className="mt-0.5 font-medium">{job.updated}</dd>
-                </div>
-              </div>
-            </dl>
-          </PopoverContent>
-        </Popover>
+              <Clock3 size={15} />
+              {stateLabel} · {compactDuration(stateMinutes)}
+            </DialogTrigger>
+            <DialogContent aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>Job timing</DialogTitle>
+              </DialogHeader>
+              <div className="p-4">{timing}</div>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                onClick={(e) => e.stopPropagation()}
+                className={cn(
+                  "ml-auto inline-flex h-6 items-center gap-1 rounded px-1.5 font-mono text-[10px] font-medium tabular-nums transition-colors",
+                  "hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  running && "text-running",
+                  blocked && "text-danger",
+                )}
+                aria-label={`${timingLabel} for ${fullDuration(stateMinutes)}. Show timing details for ${job.title}`}
+              >
+                <Clock3 className="size-3.5" aria-hidden="true" />
+                {compactDuration(stateMinutes)}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 p-3" onClick={(e) => e.stopPropagation()}>
+              {timing}
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
       <button
         type="button"
@@ -194,7 +222,7 @@ function JobToken({ job, motion }: { job: Job; motion: boolean }) {
         className="block w-full rounded-b-md px-2 pb-2 pt-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         aria-label={`Open ${job.id}: ${job.title}`}
       >
-        <span className="line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-foreground">
+        <span className="max-[900px]:text-sm max-[900px]:min-h-5 line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-foreground">
           {job.title}
         </span>
         <span className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -351,6 +379,98 @@ export function FactoryFloor({
   const colBlocked = (ids: StationId[]) =>
     ids.some((id) => at(id).some((j) => j.work === "blocked"));
 
+  const mobile = useIsMobile();
+  useEffect(() => {
+    if (mobile && station)
+      document.getElementById("stage-" + station)?.scrollIntoView?.({ block: "center" });
+  }, [station, mobile]);
+  if (mobile)
+    return (
+      <section aria-label="Production stages">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="font-semibold">Production stages</h2>
+          <Button className="h-11" variant="outline" size="sm" onClick={editAgents}>
+            <Bot />
+            Floor agents
+          </Button>
+        </div>
+        <div className="mobile-list">
+          {lineColumns.map((col, i) => {
+            const review = col.key === "reviews";
+            const selected = station && col.stations.includes(station) ? station : null;
+            const ids = selected ? [selected] : col.stations;
+            const jobs = onLine.filter((j) => ids.some((id) => j.stages.includes(id)));
+            const label = review ? "Parallel reviews" : col.label;
+            return (
+              <section key={col.key} id={"stage-" + (selected ?? ids[0])} className="px-3">
+                <details open={!!selected}>
+                  <summary className="flex items-center list-none text-sm gap-2 min-h-13 cursor-pointer">
+                    <span className="font-mono text-xs font-medium text-primary">0{i + 1}</span>
+                    <strong>{label}</strong>
+                    <span
+                      className={cn(
+                        "ml-auto text-xs text-muted-foreground",
+                        jobs.length > 0 && "font-semibold text-primary",
+                      )}
+                    >
+                      {jobs.length || "Empty"}
+                    </span>
+                    <ChevronRight size={16} />
+                  </summary>
+                  <div className="space-y-2 pb-2">
+                    {col.key === "decision" ? (
+                      <p className="text-sm">Human approval required</p>
+                    ) : (
+                      floor[col.key].map((item, index) => (
+                        <AssignedAgent key={index} item={item} reviewer={review} />
+                      ))
+                    )}
+                    {review && (
+                      <div className="flex flex-wrap gap-2">
+                        {[null, ...col.stations].map((id) => (
+                          <Button
+                            variant={selected === id ? "default" : "outline"}
+                            size="sm"
+                            key={id ?? "all"}
+                            onClick={() => setStation(id)}
+                          >
+                            {id ? stationName(id) : "All"}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                    {ids.map((id) => (
+                      <Link
+                        className="flex items-center text-sm text-primary min-h-11"
+                        key={id}
+                        to="/jobs"
+                        search={{ project: project.id, station: id }}
+                      >
+                        View {stationName(id)} jobs <ChevronRight size={16} />
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+                {jobs.length > 0 && (
+                  <div className="grid gap-2 pb-3">
+                    {jobs.map((job) => (
+                      <JobToken key={job.id} motion={motionAllowed} job={job} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+        <Link
+          to="/activity"
+          search={{ project: project.id }}
+          className="flex items-center gap-1 py-4 font-medium text-primary text-sm"
+        >
+          Project activity <ChevronRight size={16} />
+        </Link>
+      </section>
+    );
   function column(col: (typeof lineColumns)[number]) {
     if (col.key === "reviews") {
       // A job can appear in several review stations in the sample snapshots.
