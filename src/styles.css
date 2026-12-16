@@ -382,6 +382,11 @@
 .fab-summary {
   margin-bottom: 16px;
 }
+.fab-floor {
+  --fab-size: 106px;
+  --fab-drop: 34px;
+  --fab-gutter: 10px;
+}
 .fab-header {
   position: relative;
   min-height: calc(var(--fab-size) - var(--fab-drop) + 8px);

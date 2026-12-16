@@ -16,6 +16,7 @@ import {
   Bot,
   CheckCircle2,
   ChevronRight,
+  CircleHelp,
   Clock3,
   GitBranch,
   Loader,
@@ -588,34 +589,69 @@ export function FactoryFloor({
 
   return (
     <section className="panel fab-floor" aria-labelledby="floor-title">
-      <div className="fab-header flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div>
-          <h2 id="floor-title" className="text-base font-semibold">
-            Factory floor
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Click a station to filter · open a work card for details · select the clock for timing
-            {sim === "disconnected" && " · line paused: snapshot from 10:52"}
-            {sim === "stale" && " · motion paused: data may be outdated"}
-          </p>
+      <div className="fab-header flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-1">
+            <h2 id="floor-title" className="text-base font-semibold">
+              Factory floor
+            </h2>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="How to use the factory floor"
+                  className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CircleHelp className="size-4" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                aria-label="How to use the factory floor"
+                className="space-y-2 text-sm"
+              >
+                <p>Select a station to filter jobs. Select it again to clear the filter.</p>
+                <p>Open a work card for details or select its clock to see timing.</p>
+              </PopoverContent>
+            </Popover>
+            {stationLabel && (
+              <button
+                type="button"
+                aria-label={`Clear station filter for ${stationLabel}`}
+                onClick={() => setStation(null)}
+                className="ml-1 inline-flex h-6 items-center gap-1.5 rounded-full bg-highlight px-2.5 text-xs font-medium text-highlight-foreground hover:opacity-90"
+              >
+                {stationLabel}
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div
+            className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground"
+            role="group"
+            aria-label="Station status legend"
+          >
+            <span className="inline-flex items-center gap-1">
+              <Loader className="size-3 text-running" aria-hidden="true" />
+              Running
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <AlertTriangle className="size-3 text-danger" aria-hidden="true" />
+              Blocked
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <PauseCircle className="size-3" aria-hidden="true" />
+              Idle
+            </span>
+          </div>
         </div>
-        <div
-          className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground"
-          aria-label="Legend"
-        >
-          <span className="inline-flex items-center gap-1">
-            <Loader className="size-3 text-running" aria-hidden="true" />
-            Running
+        {(sim === "disconnected" || sim === "stale") && (
+          <span className="rounded-md bg-warning-soft px-2 py-1 text-xs font-medium text-warning">
+            {sim === "disconnected"
+              ? "Line paused · Snapshot at 10:52"
+              : "Motion paused · Data may be outdated"}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <AlertTriangle className="size-3 text-danger" aria-hidden="true" />
-            Blocked
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <PauseCircle className="size-3" aria-hidden="true" />
-            Idle
-          </span>
-        </div>
+        )}
         <Button
           type="button"
           size="sm"
@@ -630,15 +666,6 @@ export function FactoryFloor({
             <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] text-primary">Custom</span>
           )}
         </Button>
-        {stationLabel && (
-          <button
-            onClick={() => setStation(null)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full bg-highlight px-2.5 text-xs font-medium text-highlight-foreground hover:opacity-90"
-          >
-            Filtering: {stationLabel}
-            <X className="size-3.5" aria-label="Clear station filter" />
-          </button>
-        )}
         <DashboardFab projectId={project.id} />
       </div>
 

@@ -182,3 +182,22 @@ it("reacts to the reviewed PR and open planning discussions without duplicating 
   view.rerender(page(<PlanningReview embeddedFile="spec.md" />));
   expect(imageSrc()).toBeUndefined();
 });
+
+it("keeps station, card and timing instructions available through the desktop floor help", () => {
+  render(
+    <FabriekProvider>
+      <TooltipProvider>
+        <FactoryFloor project={projects.find((p) => p.id === "atlas")!} editAgents={vi.fn()} />
+      </TooltipProvider>
+    </FabriekProvider>,
+  );
+  expect(screen.queryByText(/select a station to filter/i)).toBeNull();
+  const help = screen.getByRole("button", { name: "How to use the factory floor" });
+  fireEvent.click(help);
+  const guide = screen.getByRole("dialog", { name: "How to use the factory floor" });
+  expect(guide).toHaveTextContent(/select a station to filter/i);
+  expect(guide).toHaveTextContent(/work card/i);
+  expect(guide).toHaveTextContent(/clock/i);
+  fireEvent.keyDown(guide, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
