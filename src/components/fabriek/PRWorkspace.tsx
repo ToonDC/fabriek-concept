@@ -1,3 +1,5 @@
+import { useMobileNavigation } from "./mobile-navigation";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { changedLines } from "@/lib/fabriek/project-line";
 import { useReviewDraft } from "@/lib/fabriek/use-review-draft";
 import { useDiscardDialog } from "@/components/fabriek/DiscardDialog";
@@ -26,6 +28,8 @@ interface WorkspaceProps {
 function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
   const { openPR, setIdeSearch, project, setProject } = useFabriek();
   const { resolveComment, reviewPR, projectName, sim } = useFabriek();
+  const mobile = useIsMobile();
+  const { activePR, leavePanel } = useMobileNavigation();
   const review = useReviewDraft(["review", pr.project, pr.id], pr.note ?? "");
   const { value: note, change: setNote } = review;
   const { confirm, dialog } = useDiscardDialog();
@@ -40,6 +44,17 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
       description: "Saved in this session.",
     });
   };
+  const actions = (
+    <div className="mobile-actions flex flex-wrap items-center gap-2">
+      <Button size="sm" disabled={disabled} onClick={() => submit("approved")}>
+        <CheckCircle2 />
+        Approve
+      </Button>
+      <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit("changes")}>
+        Request changes
+      </Button>
+    </div>
+  );
   return (
     <Sheet
       open
@@ -52,8 +67,8 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
       }}
     >
       <SheetContent className="w-full overflow-hidden p-0 sm:max-w-2xl [&>button]:z-10">
-        <div className="h-full overflow-y-auto">
-          <header className="min-[700px]:sticky top-0 z-[1] border-b bg-card pl-5 pt-5 pb-3 pr-12">
+        <div className="h-full min-h-0 overflow-y-auto">
+          <header className="sticky top-0 z-[1] border-b bg-card pl-5 pt-5 pb-3 pr-12">
             <div className="mb-1 flex items-center gap-2 text-xs font-medium text-primary">
               <GitPullRequest className="size-4" />
               {projectName(pr.project)} · {pr.ref}
@@ -168,13 +183,16 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
               <h3 className="flex items-center gap-2 font-semibold">
                 <FileDiff className="size-4" />
                 Latest changes
-                {onOpenIDE && (
+                {onOpenIDE && (!mobile || activePR !== pr.id) && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="ml-auto"
                     onClick={() => {
-                      if (project !== "all" && project !== pr.project) setProject("all");
+                      if (mobile && activePR !== pr.id) {
+                        leavePanel(() => openPR(pr.id));
+                      }
+                      if (!mobile && project !== "all" && project !== pr.project) setProject("all");
                       setIdeSearch("");
                       openPR(null);
                       onOpenIDE(pr.id);
@@ -219,24 +237,12 @@ function Review({ pr, onOpenIDE }: WorkspaceProps & { pr: PullRequest }) {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" disabled={disabled} onClick={() => submit("approved")}>
-                  <CheckCircle2 />
-                  Approve
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={disabled}
-                  onClick={() => submit("changes")}
-                >
-                  Request changes
-                </Button>
-              </div>
+              {!mobile && actions}{" "}
               {disabled && <p className="text-xs text-warning">Reconnect to submit your review.</p>}
             </section>
           </div>
         </div>
+        {mobile && actions}
         {dialog}
       </SheetContent>
     </Sheet>

@@ -1,3 +1,11 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { modelChoices } from "@/lib/fabriek/floor-agents";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -163,8 +171,106 @@ function FileView({
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   });
+  const actions = (
+    <>
+      <Button variant="ghost" size="sm" onClick={cancel}>
+        Cancel
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => (mode === "edit" ? setMode("preview") : edit())}
+      >
+        {mode === "edit" ? (
+          <>
+            <GitCompare />
+            Preview diff
+          </>
+        ) : (
+          <>
+            <FilePenLine />
+            Edit Markdown
+          </>
+        )}
+      </Button>
+      <Button size="sm" disabled={!valid} onClick={save}>
+        <Save />
+        Save v{version + 1}
+      </Button>
+    </>
+  );
+  const resolveOption = editing && activeThread && !activeThread.resolved && (
+    <label className="flex items-center gap-2">
+      <input
+        type="checkbox"
+        className="accent-primary"
+        checked={resolve}
+        onChange={(e) => setResolve(e.target.checked)}
+      />
+      Resolve discussion on v{version}
+    </label>
+  );
+  const editor =
+    mode === "edit" ? (
+      <div className={mobile ? "flex flex-col p-3 h-full" : "p-3"}>
+        <Textarea
+          ref={input}
+          spellCheck={false}
+          aria-label="Definition Markdown"
+          className={
+            mobile
+              ? "flex-1 min-h-0 resize-none font-mono leading-6"
+              : "min-h-[45dvh] resize-y p-3 font-mono text-sm leading-6"
+          }
+          value={draft.value}
+          onChange={(e) => draft.change(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              save();
+            }
+          }}
+        />
+        {!draft.value.trim() && (
+          <p className="py-2 text-xs text-danger">The definition file cannot be empty.</p>
+        )}
+      </div>
+    ) : (
+      <RevisionDiff before={current.text} after={draft.value.trimEnd()} />
+    );
+  if (mobile && editing)
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) cancel();
+        }}
+      >
+        <DialogContent className="definition-editor">
+          <DialogHeader>
+            <DialogTitle>{file}</DialogTitle>
+            <DialogDescription>
+              {definition.name} · v{version}{" "}
+              {mode === "preview"
+                ? aiProposal
+                  ? "→ AI suggestion"
+                  : "→ Draft"
+                : draft.dirty
+                  ? "· Unsaved changes"
+                  : "· Markdown"}
+            </DialogDescription>
+          </DialogHeader>
+          {resolveOption && <div className="px-4 py-2 text-sm">{resolveOption}</div>}
+          <div className="flex-1 overflow-y-auto min-h-0" key={mode}>
+            {editor}
+          </div>
+          <DialogFooter>{actions}</DialogFooter>
+          {dialog}
+        </DialogContent>
+      </Dialog>
+    );
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="grid grid-cols-1 min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
       <section ref={panel} className="panel min-w-0 scroll-mt-16">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -192,32 +298,7 @@ function FileView({
           </div>
           <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:gap-1 max-sm:[&>button]:px-2">
             {editing ? (
-              <>
-                <Button variant="ghost" size="sm" onClick={cancel}>
-                  Cancel
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => (mode === "edit" ? setMode("preview") : edit())}
-                >
-                  {mode === "edit" ? (
-                    <>
-                      <GitCompare />
-                      Preview diff
-                    </>
-                  ) : (
-                    <>
-                      <FilePenLine />
-                      Edit Markdown
-                    </>
-                  )}
-                </Button>
-                <Button size="sm" disabled={!valid} onClick={save}>
-                  <Save />
-                  Save v{version + 1}
-                </Button>
-              </>
+              actions
             ) : (
               <>
                 <label className="flex items-center gap-1 rounded-md border bg-card px-2 text-xs">
@@ -341,7 +422,9 @@ function FileView({
               : mode === "preview"
                 ? (aiProposal ? "AI suggestion · " : "") + "v" + version + " → Draft"
                 : mode === "edit"
-                  ? "Markdown · Draft saved in this tab"
+                  ? draft.dirty
+                    ? "Markdown · Unsaved changes"
+                    : "Markdown"
                   : "v" + version + " · " + current.summary}
           </span>
           {mode === "read" && (
@@ -354,40 +437,10 @@ function FileView({
                 : "Click or drag line numbers to comment"}
             </span>
           )}
-          {editing && activeThread && !activeThread.resolved && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="accent-primary"
-                checked={resolve}
-                onChange={(e) => setResolve(e.target.checked)}
-              />
-              Resolve discussion on v{version}
-            </label>
-          )}
+          {resolveOption}
         </div>
-        {mode === "edit" ? (
-          <div className="p-3">
-            <Textarea
-              ref={input}
-              spellCheck={false}
-              aria-label="Definition Markdown"
-              className="min-h-[45dvh] resize-y p-3 font-mono text-sm leading-6"
-              value={draft.value}
-              onChange={(e) => draft.change(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "s" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  save();
-                }
-              }}
-            />
-            {!draft.value.trim() && (
-              <p className="py-2 text-xs text-danger">The definition file cannot be empty.</p>
-            )}
-          </div>
-        ) : mode === "preview" ? (
-          <RevisionDiff before={current.text} after={draft.value.trimEnd()} />
+        {editing ? (
+          editor
         ) : mode === "diff" ? (
           <RevisionDiff before={versions[version - 2]!.text} after={current.text} />
         ) : (
@@ -404,6 +457,7 @@ function FileView({
           >
             {focus && (
               <InlineDiscussion
+                passage={excerpt(current.text, focus)}
                 key={focus.threadId ?? "compose-" + composer}
                 context={context}
                 focus={focus}

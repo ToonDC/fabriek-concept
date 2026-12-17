@@ -4,9 +4,11 @@
 
 The prototype runs on **fictional data**. You can edit plans, comment on code and change agent assignments in the browser. Workers, model responses, CI results and pull requests are simulated. The prototype never executes agent commands, calls AI models or modifies repositories.
 
-[Visual guide](docs/index.html) · [Run locally](#run-locally) · [Built with Lovable](#built-with-lovable)
+[Mobile before and after](docs/mobile-before-after.html) · [Visual guide](docs/index.html) · [Run locally](#run-locally) · [Built with Lovable](#built-with-lovable)
 
 ![Atlas Editor’s factory floor showing jobs moving from specification through parallel reviews to a human decision](docs/factory-floor.webp)
+
+Open [Mobile before and after](docs/mobile-before-after.html) in a browser to compare all ten screens and six panels at 390 × 844. The page works offline and includes the original PNGs. In the app, use a viewport under 900 CSS pixels for bottom tabs, in-app Back and full-screen dialogs.
 
 ## Explore the prototype
 

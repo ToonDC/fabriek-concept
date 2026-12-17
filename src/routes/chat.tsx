@@ -23,7 +23,7 @@ export const Route = createFileRoute("/chat")({
 
 function ChatPage() {
   return (
-    <div className="h-[calc(100dvh-90px)] min-h-96">
+    <div className="chat-page h-[calc(100dvh-90px)] min-h-96">
       <FactoryChatSurface />
     </div>
   );

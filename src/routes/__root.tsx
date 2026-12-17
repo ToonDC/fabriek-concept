@@ -1,3 +1,4 @@
+import { MobileNavigation } from "@/components/fabriek/mobile-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -24,6 +25,7 @@ function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <img src="/fab/warning-still.webp" alt="" className="mx-auto mb-4 size-36" />
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -48,6 +50,7 @@ function ErrorComponent({ reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
+        <img src="/fab/error-still.webp" alt="" className="mx-auto mb-4 size-36" />
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
           This page didn't load
         </h1>
@@ -80,7 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Fabriek Concept — Interactive prototype" },
       {
         name: "description",
@@ -133,14 +136,16 @@ function RootComponent() {
       <FabriekProvider>
         <TooltipProvider>
           <FactoryChatProvider>
-            <AppShell>
-              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-              <Outlet />
-            </AppShell>
-            <JobDetail />
-            <PRWorkspace onOpenIDE={(pr) => router.navigate({ to: "/ide", search: { pr } })} />
-            <WorkerPrompt />
-            <Toaster richColors position="bottom-right" />
+            <MobileNavigation>
+              <AppShell>
+                {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                <Outlet />
+              </AppShell>
+              <JobDetail />
+              <PRWorkspace onOpenIDE={(pr) => router.navigate({ to: "/ide", search: { pr } })} />
+              <WorkerPrompt />
+              <Toaster richColors position="bottom-right" />
+            </MobileNavigation>
           </FactoryChatProvider>
         </TooltipProvider>
       </FabriekProvider>

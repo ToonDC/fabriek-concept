@@ -1,5 +1,10 @@
+import { FabHeader } from "../DashboardFab";
+import { runPose } from "@/lib/fabriek/fab-status";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useScreenState, useProjectScope, ProjectSelect } from "../mobile-navigation";
+import { Input } from "@/components/ui/input";
 import { Emblem } from "./Emblem";
-import { useState } from "react";
+
 import { Activity, ChevronRight, FileStack } from "lucide-react";
 import { agents, type Agent } from "@/lib/fabriek/data";
 import {
@@ -75,10 +80,20 @@ function DefinitionList({
   );
 }
 
-function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
+function Runs({
+  runs,
+  shown,
+  filter,
+  setFilter,
+  navigate,
+}: {
+  runs: Agent[];
+  shown: Agent[];
+  filter: string;
+  setFilter: (value: string) => void;
+  navigate: Navigate;
+}) {
   const { projectName, openJob, jobs } = useFabriek();
-  const [filter, setFilter] = useState("working");
-  const shown = runs.filter((run) => filter === "all" || run.status === filter);
   return (
     <section className="panel min-w-0 self-start">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
@@ -114,20 +129,22 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
             health = telemetryMeta[run.telemetry];
           const job = jobs.find((j) => j.id === run.job);
           return (
-            <li key={run.id} className="space-y-3 p-4 sm:px-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <li key={run.id} className="space-y-3 max-[900px]:space-y-1 p-4 sm:px-5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-[900px]:gap-x-2">
                 <Emblem id={definitionId(run.id)} />
                 <div>
                   <h3 className="font-semibold">{run.name}</h3>
                   <span className="block text-xs text-muted-foreground">{run.role}</span>
                 </div>
-                <Pill tone={status.tone} icon={status.icon} tip={status.tip}>
-                  {status.label}
-                </Pill>
+                <span className="max-[900px]:hidden">
+                  <Pill tone={status.tone} icon={status.icon} tip={status.tip}>
+                    {status.label}
+                  </Pill>
+                </span>
                 <button
                   onClick={() => navigate(definitionId(run.id))}
                   aria-label={"Open definition for " + run.name}
-                  className="ml-auto flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium text-primary hover:bg-accent"
+                  className="ml-auto max-[900px]:min-h-11 flex items-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium text-primary hover:bg-accent"
                 >
                   <FileStack className="size-3.5" />
                   Definition
@@ -136,7 +153,7 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
               </div>
               <div className="space-y-1.5 sm:ml-12">
                 <button
-                  className="flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium hover:underline"
+                  className="max-[900px]:min-h-11 max-[900px]:content-center flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium hover:underline"
                   onClick={() => openJob(run.job)}
                 >
                   <span className="text-xs text-muted-foreground">{projectName(run.project)}</span>
@@ -145,7 +162,12 @@ function Runs({ runs, navigate }: { runs: Agent[]; navigate: Navigate }) {
                 </button>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                   <span className="[overflow-wrap:anywhere]">{run.lastActivity}</span>
-                  <span className="flex items-center gap-2 text-xs">
+                  <span className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="min-[900px]:hidden">
+                      <Pill tone={status.tone} icon={status.icon}>
+                        {status.label}
+                      </Pill>
+                    </span>
                     <Pill tone={health.tone} icon={health.icon} tip={health.tip}>
                       {health.label}
                     </Pill>
@@ -175,7 +197,8 @@ export function Agents({
 }) {
   const {
     projects,
-    project,
+    project: desktopProject,
+    setAgentSearch,
     projectName,
     agentSearch: search,
     sim,
@@ -183,6 +206,10 @@ export function Agents({
     agentDefinitions,
     defaultFloor,
   } = useFabriek();
+  const mobile = useIsMobile();
+  const [scope, setScope] = useProjectScope("agents.project", "all");
+  const project = mobile ? scope : desktopProject;
+  const [definitions, setDefinitions] = useScreenState("agents.definitions", false);
   const q = search.trim().toLowerCase();
   const matches = (...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
   const observed = agents.filter(
@@ -217,68 +244,136 @@ export function Agents({
   );
   const missing = selected && !agentDefinitions.some((d) => d.id === selected);
   const active =
-    selected && !missing ? (items.find((d) => d.id === selected) ?? items[0]) : undefined;
+    selected && !missing
+      ? mobile
+        ? agentDefinitions.find((d) => d.id === selected)
+        : (items.find((d) => d.id === selected) ?? items[0])
+      : undefined;
+  const [filter, setFilter] = useScreenState("runs.filter", "working");
+  const shown = runs.filter((run) => filter === "all" || run.status === filter);
+  const relatedRuns =
+    active && sim !== "empty" ? observed.filter((r) => definitionId(r.id) === active.id) : [];
+  const pose = selected
+    ? active
+      ? runPose(relatedRuns)
+      : "warning"
+    : mobile && definitions
+      ? "idle"
+      : runPose(shown);
+  const runList = (
+    <Runs runs={runs} shown={shown} filter={filter} setFilter={setFilter} navigate={navigate} />
+  );
+  const newAgent = <NewAgent onCreated={(id) => navigate(id, "task.md")} />;
+  const picker = active && (
+    <select
+      aria-label="Agent definition"
+      className="w-full rounded-md border bg-card p-3 text-sm lg:hidden"
+      value={active.id}
+      onChange={(e) => navigate(e.target.value)}
+    >
+      {(mobile && !items.includes(active) ? [active, ...items] : items).map((d) => (
+        <option key={d.id} value={d.id}>
+          {d.name} · {d.role}
+        </option>
+      ))}
+    </select>
+  );
   return (
     <div className="mx-auto max-w-[1480px] pb-10">
-      <PageHeader
-        title="Agents"
-        description={
-          selected
-            ? "Review the instructions shared by each agent’s runs. Changes stay in this session."
-            : "Track current work and inspect the definitions behind each run."
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg border bg-muted p-1">
-              {[
-                { id: undefined, label: "Runs", icon: Activity },
-                {
-                  id: active?.id ?? items[0]?.id ?? "forge",
-                  label: "Definitions",
-                  icon: FileStack,
-                },
-              ].map(({ id, label, icon: Icon }) => (
+      <div className="agent-heading">
+        {mobile ? (
+          <FabHeader pose={pose}>
+            {selected ? (
+              picker || <strong>Agent unavailable</strong>
+            ) : (
+              <div className="fab-compact flex items-center justify-between gap-2">
+                <strong className="text-sm">
+                  {definitions
+                    ? items.length + " definitions"
+                    : shown.length + (shown.length === 1 ? " run" : " runs")}
+                </strong>
+                {newAgent}
+              </div>
+            )}
+          </FabHeader>
+        ) : (
+          <PageHeader
+            pose={pose}
+            title="Agents"
+            description={
+              selected
+                ? "Review the instructions shared by each agent’s runs. Changes stay in this session."
+                : "Track current work and inspect the definitions behind each run."
+            }
+            actions={
+              <div className="flex flex-wrap max-[900px]:w-full items-center gap-2">
+                <div className="flex rounded-lg border bg-muted p-1">
+                  {[
+                    { id: undefined, label: "Runs", icon: Activity },
+                    {
+                      id: active?.id ?? items[0]?.id ?? "forge",
+                      label: "Definitions",
+                      icon: FileStack,
+                    },
+                  ].map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={label}
+                      aria-pressed={!!id === !!selected}
+                      onClick={() => {
+                        if (!!id !== !!selected) navigate(id);
+                      }}
+                      className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+                    >
+                      <Icon className="size-4" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {newAgent}
+              </div>
+            }
+          />
+        )}
+        {mobile && !selected && (
+          <>
+            <div className="segments mb-2">
+              {["Runs", "Definitions"].map((label, i) => (
                 <button
                   key={label}
-                  aria-pressed={!!id === !!selected}
-                  onClick={() => {
-                    if (!!id !== !!selected) navigate(id);
-                  }}
-                  className="flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+                  aria-pressed={definitions === !!i}
+                  onClick={() => setDefinitions(!!i)}
                 >
-                  <Icon className="size-4" />
                   {label}
                 </button>
               ))}
             </div>
-            <NewAgent onCreated={(id) => navigate(id, "task.md")} />
-          </div>
-        }
-      />
+            <div className="grid gap-2 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+              <Input
+                className="min-w-0 bg-card h-11"
+                type="search"
+                aria-label="Search runs and definitions"
+                placeholder="Search agents…"
+                value={search}
+                onChange={(e) => setAgentSearch(e.target.value)}
+              />
+              <ProjectSelect value={project} onChange={setScope} />
+            </div>
+          </>
+        )}
+      </div>
       <StateBanner />
       {sim === "loading" ? (
         <LoadingRows />
       ) : selected ? (
         active ? (
-          <div className="grid items-start gap-4 lg:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[215px_minmax(0,1fr)] xl:grid-cols-[232px_minmax(0,1fr)]">
             <DefinitionList items={items} compact selected={active.id} navigate={navigate} />
-            <select
-              aria-label="Agent definition"
-              className="w-full rounded-md border bg-card p-3 text-sm lg:hidden"
-              value={active.id}
-              onChange={(e) => navigate(e.target.value)}
-            >
-              {items.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} · {d.role}
-                </option>
-              ))}
-            </select>
+            {!mobile && picker}
             <DefinitionWorkspace
               key={active.id + file}
               definition={active}
               file={file}
-              runs={sim === "empty" ? [] : observed.filter((r) => definitionId(r.id) === active.id)}
+              runs={relatedRuns}
               changeFile={(name) => navigate(active.id, name)}
             />
           </div>
@@ -295,9 +390,15 @@ export function Agents({
         ) : (
           <EmptyState title="No matching definitions" body="Try another project or search." />
         )
+      ) : mobile ? (
+        definitions ? (
+          <DefinitionList items={items} compact={false} navigate={navigate} />
+        ) : (
+          runList
+        )
       ) : (
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_340px]">
-          <Runs runs={runs} navigate={navigate} />
+          {runList}
           <DefinitionList items={items} compact={false} navigate={navigate} />
         </div>
       )}

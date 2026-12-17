@@ -1,3 +1,7 @@
+import { useMobileNavigation } from "./mobile-navigation";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useDiscardDialog } from "./DiscardDialog";
+import { Dialog, DialogHeader, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Link } from "@tanstack/react-router";
 import { planningJob } from "@/lib/fabriek/planning/review";
 import { useState, useRef } from "react";
@@ -119,10 +123,57 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
   );
 }
 
-function DecisionActions({ job }: { job: Job }) {
+function Permission({ job }: { job: Job }) {
+  const { grantPermission, sim } = useFabriek();
+  const paused = sim === "disconnected";
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={paused}
+      onClick={() => {
+        grantPermission(job.id);
+        toast.success("Allowed once", {
+          description: "Forge-4 may run cargo add toml_edit (simulated).",
+        });
+      }}
+    >
+      Allow once
+    </Button>
+  );
+}
+function useChangeRequest(id: string) {
+  // Keep each job’s note through layout changes and jumps to linked jobs in this sheet.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const note = drafts[id] ?? "";
+  const askingChanges = drafts[id] !== undefined;
+  function setNote(value: string) {
+    setDrafts((current) => ({ ...current, [id]: value }));
+  }
+  function setAskingChanges(asking: boolean) {
+    setDrafts((current) => {
+      const next = { ...current };
+      if (asking) next[id] = "";
+      else delete next[id];
+      return next;
+    });
+  }
+  const { confirm, dialog } = useDiscardDialog();
+  return {
+    note,
+    setNote,
+    askingChanges,
+    setAskingChanges,
+    confirm,
+    dialog,
+    dirty: Object.values(drafts).some(Boolean),
+  };
+}
+type ChangeRequest = ReturnType<typeof useChangeRequest>;
+function DecisionActions({ job, request }: { job: Job; request: ChangeRequest }) {
   const { approve, requestChanges, decisions, sim } = useFabriek();
-  const [note, setNote] = useState("");
-  const [askingChanges, setAskingChanges] = useState(false);
+  const mobile = useIsMobile();
+  const { note, setNote, askingChanges, setAskingChanges, confirm, dialog } = request;
   const paused = sim === "disconnected";
   const decision = decisions[job.id];
 
@@ -147,40 +198,74 @@ function DecisionActions({ job }: { job: Job }) {
   }
 
   if (job.attention?.kind !== "decision") return null;
+  function cancel() {
+    confirm(!!note, () => {
+      setAskingChanges(false);
+    });
+  }
+  const form = (
+    <div className="space-y-2 max-[900px]:flex max-[900px]:flex-1 max-[900px]:flex-col max-[900px]:p-3">
+      <Textarea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="What should change? (optional note for the agents)"
+        rows={3}
+        aria-label="Change request note"
+      />
+      <div className="mobile-actions flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={paused}
+          onClick={() => {
+            requestChanges(job.id, note.trim());
+            setAskingChanges(false);
+
+            toast("Changes requested", {
+              description: `${job.id} goes back to implementation.`,
+            });
+          }}
+        >
+          Send back for changes
+        </Button>
+        <Button size="sm" variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="space-y-3 rounded-md border border-info/30 bg-info-soft p-3">
-      <p className="text-sm font-medium text-info">This job is waiting for your decision.</p>
+    <div
+      className={
+        mobile ? "decision-buttons" : "space-y-3 rounded-md border border-info/30 bg-info-soft p-3"
+      }
+    >
+      <p className="text-sm font-medium text-info max-[900px]:hidden">
+        This job is waiting for your decision.
+      </p>
       {askingChanges ? (
-        <div className="space-y-2">
-          <Textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="What should change? (optional note for the agents)"
-            rows={3}
-            aria-label="Change request note"
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={paused}
-              onClick={() => {
-                requestChanges(job.id, note.trim());
-                setAskingChanges(false);
-                setNote("");
-                toast("Changes requested", {
-                  description: `${job.id} goes back to implementation.`,
-                });
-              }}
-            >
-              Send back for changes
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setAskingChanges(false)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        mobile ? (
+          <Dialog
+            open
+            onOpenChange={(v) => {
+              if (!v) cancel();
+            }}
+          >
+            <DialogContent aria-describedby={undefined}>
+              <DialogHeader>
+                <DialogTitle>Request changes</DialogTitle>
+              </DialogHeader>
+              {form}
+              {dialog}
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <>
+            {form}
+            {dialog}
+          </>
+        )
       ) : (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -215,16 +300,19 @@ function DecisionActions({ job }: { job: Job }) {
 }
 
 function DetailBody({
+  request,
   job,
   detail,
   expanded,
 }: {
   job: Job;
   detail: JobDetailData | undefined;
+  request: ChangeRequest;
   expanded: boolean;
 }) {
-  const { grantPermission, sim, openJob, decisions, activity, reviews } = useFabriek();
-  const paused = sim === "disconnected";
+  const mobile = useIsMobile();
+  const { leavePanel } = useMobileNavigation();
+  const { openJob, decisions, activity, reviews } = useFabriek();
   const decision = decisions[job.id];
   const hasAction =
     !!decision ||
@@ -295,37 +383,31 @@ function DetailBody({
                   This allows the agent to run one tool call. It is not an approval to integrate
                   code.
                 </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={paused}
-                  onClick={() => {
-                    grantPermission(job.id);
-                    toast.success("Allowed once", {
-                      description: "Forge-4 may run cargo add toml_edit (simulated).",
-                    });
-                  }}
-                >
-                  Allow once
-                </Button>
+                {!mobile && <Permission job={job} />}
               </div>
             )}
 
             {job.id === planningJob && (
               <Button asChild size="sm">
-                <Link to="/planning" onClick={() => openJob(null)}>
+                <Link
+                  to="/planning"
+                  onClick={() => {
+                    leavePanel(() => openJob(job.id));
+                    openJob(null);
+                  }}
+                >
                   Review spec and plan
                 </Link>
               </Button>
             )}
-            <DecisionActions job={job} />
+            {(!mobile || decision) && <DecisionActions request={request} job={job} />}
           </div>
         )}
       </div>
 
       {expanded && (
         <div
-          className="sticky top-0 z-20 flex gap-1 border-b bg-background py-2 md:hidden"
+          className="sticky top-0 z-20 flex gap-1 border-b bg-background py-2 min-[900px]:hidden"
           aria-label="Job sections"
         >
           {(hasEvidence ? ["Overview", "Verification", "Progress"] : ["Overview", "Progress"]).map(
@@ -351,13 +433,13 @@ function DetailBody({
         className={
           expanded
             ? cn(
-                "grid items-start gap-4 md:grid-cols-2",
+                "grid items-start gap-4 min-[900px]:grid-cols-2",
                 hasEvidence && "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.22fr)_minmax(0,0.86fr)]",
               )
             : "space-y-6"
         }
       >
-        <div className={cn(column, expanded && section !== "Overview" && "max-md:hidden")}>
+        <div className={cn(column, expanded && section !== "Overview" && "max-[900px]:hidden")}>
           {expanded && (
             <h2 className="flex items-center gap-2 border-b pb-3 font-semibold">
               <Layers3 className="size-4 text-primary" />
@@ -426,7 +508,9 @@ function DetailBody({
           )}
         </div>
         {hasEvidence && (
-          <div className={cn(column, expanded && section !== "Verification" && "max-md:hidden")}>
+          <div
+            className={cn(column, expanded && section !== "Verification" && "max-[900px]:hidden")}
+          >
             {expanded && (
               <h2 className="flex items-center gap-2 border-b pb-3 font-semibold">
                 <ClipboardCheck className="size-4 text-primary" />
@@ -529,8 +613,8 @@ function DetailBody({
         <div
           className={cn(
             column,
-            expanded && section !== "Progress" && "max-md:hidden",
-            hasEvidence && expanded && "md:col-span-2 xl:col-span-1",
+            expanded && section !== "Progress" && "max-[900px]:hidden",
+            hasEvidence && expanded && "min-[900px]:col-span-2 xl:col-span-1",
           )}
         >
           {expanded && (
@@ -611,7 +695,10 @@ export function JobDetail() {
 
 function JobPanel() {
   const { selectedJobId, openJob, jobs, projectName } = useFabriek();
-  const [expanded, setExpanded] = useState(false);
+  const request = useChangeRequest(selectedJobId ?? "");
+  const mobile = useIsMobile();
+  const [wide, setExpanded] = useState(false);
+  const expanded = mobile || wide;
   const scroll = useRef<HTMLDivElement>(null);
   const job = jobs.find((j) => j.id === selectedJobId);
   const title = expanded ? "Restore sidebar" : "Expand to full screen";
@@ -620,7 +707,7 @@ function JobPanel() {
       open={!!job}
       onOpenChange={(open) => {
         if (!open) {
-          openJob(null);
+          request.confirm(request.dirty, () => openJob(null));
         }
       }}
     >
@@ -636,7 +723,7 @@ function JobPanel() {
           <>
             <div
               className={cn(
-                "relative shrink-0 border-b bg-card py-4 pr-24 pl-5",
+                "relative shrink-0 border-b bg-card py-4 pr-14 min-[900px]:pr-24 pl-5",
                 expanded && "sm:pl-7",
               )}
             >
@@ -647,7 +734,7 @@ function JobPanel() {
                 {job.title}
               </SheetTitle>
               <Button
-                className="absolute right-12 top-4 text-muted-foreground"
+                className="max-[900px]:hidden absolute right-12 top-4 text-muted-foreground"
                 variant="ghost"
                 size="icon-sm"
                 aria-label={title}
@@ -662,10 +749,26 @@ function JobPanel() {
               </Button>
             </div>
             <div key={job.id} ref={scroll} className="min-h-0 flex-1 overflow-y-auto">
-              <DetailBody job={job} detail={jobDetails[job.id]} expanded={expanded} />
+              <DetailBody
+                request={request}
+                job={job}
+                detail={jobDetails[job.id]}
+                expanded={expanded}
+              />
             </div>
+            {mobile &&
+              (job.attention?.kind === "decision" || job.attention?.kind === "permission") && (
+                <div className="mobile-actions" key={"actions-" + job.id}>
+                  {job.attention.kind === "permission" ? (
+                    <Permission job={job} />
+                  ) : (
+                    <DecisionActions request={request} job={job} />
+                  )}
+                </div>
+              )}
           </>
         )}
+        {!request.askingChanges && request.dialog}
       </SheetContent>
     </Sheet>
   );

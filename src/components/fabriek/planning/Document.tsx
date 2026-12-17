@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { type ReactNode, memo, useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { MessageCircle, Plus, CheckCheck } from "lucide-react";
@@ -39,6 +40,7 @@ export function DocumentLines({
   select: (range: Range, extending: boolean) => void;
   openThread: (thread: Thread) => void;
 }) {
+  const mobile = useIsMobile();
   const anchor = useRef(1);
   const extending = useRef(false);
   const [drag, setDrag] = useState<Range | null>(null);
@@ -81,7 +83,7 @@ export function DocumentLines({
             key={n}
             id={`review-line-${n}`}
             className={cn(
-              "group grid scroll-mt-20 grid-cols-[2.4rem_minmax(0,1fr)_2rem] items-start border-l-[3px] border-transparent hover:bg-muted/70 sm:grid-cols-[4rem_minmax(0,1fr)_3.25rem]",
+              "group grid max-[900px]:grid-cols-[44px_minmax(0,1fr)_44px] scroll-mt-20 grid-cols-[2.4rem_minmax(0,1fr)_2rem] items-start border-l-[3px] border-transparent hover:bg-muted/70 sm:grid-cols-[4rem_minmax(0,1fr)_3.25rem]",
               open && "border-l-warning/70 bg-warning-soft/40",
               active && "border-l-primary bg-accent/70 hover:bg-accent/70",
             )}
@@ -140,7 +142,7 @@ export function DocumentLines({
               <button
                 aria-label={`Open discussion on line ${n}`}
                 className={cn(
-                  "mx-auto mt-0.5 flex h-6 items-center gap-1 rounded-md px-1 text-[11px] font-medium",
+                  "mx-auto mt-0.5 flex h-6 max-[900px]:size-11 justify-center items-center gap-1 rounded-md px-1 text-[11px] font-medium",
                   open ? "bg-warning-soft text-warning" : "bg-success-soft text-success",
                 )}
                 onClick={() => openThread(thread)}
@@ -157,7 +159,24 @@ export function DocumentLines({
         );
         // Keep the composer keyed at the same level as the lines so resizing
         // a selection moves it without discarding the draft.
-        return selection?.end === n ? [row, children] : [row];
+        const previews = mobile
+          ? threads
+              .filter((t) => t.end === n)
+              .map((t) => (
+                <button
+                  key={"preview-" + t.id}
+                  className="mx-3 my-2 block rounded-lg bg-accent/60 px-3 py-2.5 text-left text-[13px] leading-5 [overflow-wrap:anywhere]"
+                  onClick={() => openThread(t)}
+                >
+                  <strong className="block text-primary text-xs mb-1">
+                    {t.comments[0]?.author} · {t.resolved ? "Resolved" : "Open"} · Lines {t.start}–
+                    {t.end}
+                  </strong>
+                  <span className="line-clamp-2">{t.comments[0]?.body}</span>
+                </button>
+              ))
+          : [];
+        return selection?.end === n ? [row, ...previews, children] : [row, ...previews];
       })}
     </article>
   );

@@ -1,3 +1,4 @@
+import { FabHeader } from "../DashboardFab";
 import { type Ref, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -86,9 +87,68 @@ export function PlanningReview({
       activeId={focus?.threadId}
     />
   );
-  if (sim === "loading") return <LoadingRows />;
-  if (!job || sim === "empty")
-    return <div className="panel p-8 text-center text-sm">No planning documents available.</div>;
+  if (sim === "loading" || !job || sim === "empty")
+    return (
+      <>
+        {!embeddedFile && (
+          <FabHeader pose="idle">
+            <strong>Planning review</strong>
+          </FabHeader>
+        )}
+        {sim === "loading" ? (
+          <LoadingRows />
+        ) : (
+          <div className="panel p-8 text-center text-sm">No planning documents available.</div>
+        )}
+      </>
+    );
+  const controls = (
+    <div className="flex flex-wrap items-center gap-2 max-[380px]:gap-1 max-[380px]:[&_svg]:hidden">
+      <Button
+        variant="outline"
+        size="sm"
+        className="gap-1 px-2 min-[900px]:hidden"
+        onClick={() => {
+          setPanel(true);
+        }}
+      >
+        <MessageSquare />
+        Threads ({count})
+      </Button>
+      <label className="flex items-center gap-1 rounded-md border bg-card px-1 text-xs sm:px-2">
+        <History className="size-4 text-muted-foreground" />
+        <select
+          aria-label="View revision"
+          className="h-8 cursor-pointer bg-card font-medium"
+          value={version}
+          onChange={(e) => changeVersion(file, Number(e.target.value))}
+        >
+          {versions
+            .map((r, i) => (
+              <option key={i} value={i + 1}>
+                v{i + 1}
+                {mobile
+                  ? null
+                  : i === versions.length - 1
+                    ? " · Latest"
+                    : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
+              </option>
+            ))
+            .reverse()}
+        </select>
+      </label>
+      {version === versions.length ? (
+        <Button size="sm" className="gap-1 px-2" onClick={() => revise({})}>
+          <Plus />
+          New revision
+        </Button>
+      ) : (
+        <Button size="sm" onClick={() => changeVersion(file, versions.length)}>
+          View latest
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div ref={container} className="mx-auto max-w-[1480px] pb-10">
       {!embeddedFile && <StateBanner />}
@@ -96,81 +156,48 @@ export function PlanningReview({
         {embeddedFile ? (
           <h2 className="text-lg font-semibold">Edit &amp; review</h2>
         ) : (
-          <div>
-            <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Link
-                to="/projects/$projectId"
-                params={{ projectId: job.project }}
-                search={{}}
-                className="hover:underline"
-              >
-                {projectName(job.project)}
-              </Link>
-              <ChevronRight className="size-3" />
-              <span className="font-mono">{job.id}</span>
-              <ChevronRight className="size-3" />
-              Planning
+          <FabHeader pose={count ? "attention" : "idle"} className="fab-planning">
+            <div className="flex flex-wrap items-center gap-3 justify-between">
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <Link
+                    to="/projects/$projectId"
+                    params={{ projectId: job.project }}
+                    search={{}}
+                    className="relative max-[900px]:after:absolute max-[900px]:after:inset-x-0 max-[900px]:after:-inset-y-3.5 hover:underline"
+                  >
+                    {projectName(job.project)}
+                  </Link>
+                  <ChevronRight className="size-3" />
+                  <span className="font-mono">{job.id}</span>
+                  <ChevronRight className="size-3" />
+                  Planning
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="max-[900px]:hidden text-2xl font-bold tracking-tight">
+                    Planning review
+                  </h1>
+                  <span className="max-[900px]:font-semibold max-[900px]:text-foreground text-sm text-muted-foreground">
+                    {job.title}
+                  </span>
+                </div>
+              </div>
+              {!mobile && controls}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold tracking-tight">Planning review</h1>
-              <span className="text-sm text-muted-foreground">{job.title}</span>
-            </div>
-          </div>
+          </FabHeader>
         )}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1 px-2 md:hidden"
-            onClick={() => {
-              setPanel(true);
-            }}
-          >
-            <MessageSquare />
-            Threads ({count})
-          </Button>
-          <label className="flex items-center gap-1 rounded-md border bg-card px-1 text-xs sm:px-2">
-            <History className="size-4 text-muted-foreground" />
-            <select
-              aria-label="View revision"
-              className="h-8 cursor-pointer bg-card font-medium"
-              value={version}
-              onChange={(e) => changeVersion(file, Number(e.target.value))}
-            >
-              {versions
-                .map((r, i) => (
-                  <option key={i} value={i + 1}>
-                    v{i + 1}
-                    {i === versions.length - 1
-                      ? " · Latest"
-                      : ` · ${r.threads.filter((t) => !t.resolved).length} open`}
-                  </option>
-                ))
-                .reverse()}
-            </select>
-          </label>
-          {version === versions.length ? (
-            <Button size="sm" className="gap-1 px-2" onClick={() => revise({})}>
-              <Plus />
-              New revision
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => changeVersion(file, versions.length)}>
-              View latest
-            </Button>
-          )}
-        </div>
+        {(mobile || embeddedFile) && controls}
       </div>
-      <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px]">
+      <div className="grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_370px]">
         <div className="panel min-w-0">
           <div
             className={cn(
-              "sticky z-10 rounded-t-lg border-b bg-card",
+              "sticky max-[900px]:static z-10 rounded-t-lg border-b bg-card",
               embeddedFile ? "top-0" : "top-14",
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 sm:px-5">
-              <div className="flex gap-4">
+              <div className="flex flex-wrap gap-4 max-[900px]:gap-2">
                 {(embeddedFile ? [embeddedFile] : files).map((name) => {
                   const Icon = name === "spec.md" ? FileText : ListChecks;
                   return (
@@ -182,19 +209,19 @@ export function PlanningReview({
                       }}
                       aria-pressed={file === name}
                       className={cn(
-                        "flex items-center gap-2 border-b-2 py-4 font-mono text-sm",
+                        "flex items-center gap-2 border-b-2 py-4 max-[900px]:py-2 font-mono text-sm",
                         file === name
                           ? "border-primary font-semibold text-primary"
                           : "border-transparent text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <Icon className="size-4" />
-                      {name}
+                      {mobile ? (name === "spec.md" ? "Specification" : "Plan") : name}
                     </button>
                   );
                 })}
               </div>
-              <div className="my-1.5 flex rounded-md bg-muted p-0.5">
+              <div className="my-1.5 flex max-[900px]:w-full max-[900px]:[&>button]:flex-1 max-[900px]:[&>button]:justify-center max-[900px]:[&>button]:px-1 rounded-md bg-muted p-0.5">
                 {modes.map(([label, Icon]) => (
                   <button
                     key={label}
@@ -221,65 +248,75 @@ export function PlanningReview({
                     }}
                   >
                     <Icon className="size-3.5" />
-                    {label}
+                    {mobile && label === "Revision diff" ? "Diff" : label}
                   </button>
                 ))}
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-              {diff ? (
-                <div className="flex items-center gap-2">
-                  Compare
-                  <select
-                    aria-label="Compare from"
-                    value={base}
-                    className="rounded border bg-card px-2 py-1 text-foreground"
-                    onChange={(e) => setBase(Number(e.target.value))}
-                  >
-                    {versions.slice(0, version - 1).map((_, i) => (
-                      <option value={i + 1} key={i}>
-                        v{i + 1}
-                      </option>
-                    ))}
-                  </select>
-                  →{" "}
-                  <select
-                    aria-label="Compare to"
-                    value={version}
-                    className="rounded border bg-card px-2 py-1 text-foreground"
-                    onChange={(e) => {
-                      setVersion(Number(e.target.value));
-                      setFocus(null);
-                    }}
-                  >
-                    {versions.map(
-                      (_, i) =>
-                        i + 1 > base && (
-                          <option key={i} value={i + 1}>
-                            v{i + 1}
-                          </option>
-                        ),
-                    )}
-                  </select>
-                </div>
-              ) : (
-                <span className="flex items-center gap-1.5">
-                  <PencilLine className="size-3.5" />v{version} · {current.author} ·{" "}
-                  {current.summary}
-                </span>
-              )}
-              {!diff && (
-                <span className="flex items-center gap-1.5">
-                  <MousePointerClick className="size-3.5" />
-                  {mobile
-                    ? focus && !focus.threadId
-                      ? "Tap another line number to extend the selection"
-                      : "Tap a line number to comment"
-                    : "Click or drag line numbers to comment"}
-                </span>
-              )}
-              {diff && <span>{current.summary}</span>}
-            </div>
+            {mobile && !diff ? (
+              <details className="px-3 text-xs text-muted-foreground border-t">
+                <summary className="cursor-pointer leading-5 py-3">
+                  v{version} details ·{" "}
+                  {focus && !focus.threadId
+                    ? "Tap another number to extend"
+                    : "Tap a line number to comment"}
+                </summary>
+                <p className="pb-3">
+                  {current.author} · {current.summary}
+                </p>
+              </details>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                {diff ? (
+                  <div className="flex items-center gap-2">
+                    Compare
+                    <select
+                      aria-label="Compare from"
+                      value={base}
+                      className="rounded border bg-card px-2 py-1 text-foreground"
+                      onChange={(e) => setBase(Number(e.target.value))}
+                    >
+                      {versions.slice(0, version - 1).map((_, i) => (
+                        <option value={i + 1} key={i}>
+                          v{i + 1}
+                        </option>
+                      ))}
+                    </select>
+                    →{" "}
+                    <select
+                      aria-label="Compare to"
+                      value={version}
+                      className="rounded border bg-card px-2 py-1 text-foreground"
+                      onChange={(e) => {
+                        setVersion(Number(e.target.value));
+                        setFocus(null);
+                      }}
+                    >
+                      {versions.map(
+                        (_, i) =>
+                          i + 1 > base && (
+                            <option key={i} value={i + 1}>
+                              v{i + 1}
+                            </option>
+                          ),
+                      )}
+                    </select>
+                  </div>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <PencilLine className="size-3.5" />v{version} · {current.author} ·{" "}
+                    {current.summary}
+                  </span>
+                )}
+                {!diff && (
+                  <span className="flex items-center gap-1.5">
+                    <MousePointerClick className="size-3.5" />
+                    Click or drag line numbers to comment
+                  </span>
+                )}
+                {diff && <span>{current.summary}</span>}
+              </div>
+            )}
           </div>
           {diff ? (
             <RevisionDiff before={versions[base - 1]!.text} after={current.text} />

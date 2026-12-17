@@ -60,7 +60,7 @@ export function NewAgent({ onCreated }: { onCreated: (id: string) => void }) {
             onCreated(definition.id);
           }}
         >
-          <div className="space-y-2 border-b p-5 pr-10">
+          <div className="panel-head space-y-2 border-b p-5 pr-10">
             <DialogTitle className="flex items-center gap-2">
               <Bot className="size-5 text-primary" />
               New agent
@@ -158,7 +158,7 @@ export function NewAgent({ onCreated }: { onCreated: (id: string) => void }) {
               </ul>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t p-4">
+          <div className="panel-actions flex justify-end gap-2 border-t p-4">
             <Button type="button" variant="outline" onClick={cancel}>
               Cancel
             </Button>

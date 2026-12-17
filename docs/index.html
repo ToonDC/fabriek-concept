@@ -18,7 +18,7 @@ a{text-decoration:none;color:inherit}
 aside{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--dark);padding:30px 16px 21px;color:#e3efec;display:flex;flex-direction:column;overflow:auto;z-index:2}
 h1{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:-.6px;line-height:1.2;padding:0 10px 24px}
 h1 small{display:block;color:#b1c9c4;font-size:12px;font-weight:450;letter-spacing:.2px;margin-top:3px}
-.logo{background:#29403f;border:1px solid #395754;border-radius:10px;width:39px;height:39px;padding:3px}
+.logo{width:39px;height:39px}
 nav{display:grid;gap:3px;border-top:1px solid #36504e;padding:20px 0}
 nav a{font-size:14px;display:flex;gap:13px;align-items:center;border-radius:6px;padding:10px;font-weight:500;line-height:1.35}
 nav a span,code,h3 span{font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
@@ -136,7 +136,22 @@ summary:before{display:none}
 </head>
 <body>
 <aside>
-<h1><svg class="logo" aria-hidden="true" viewBox="0 0 32 32"><rect x="6" y="5" width="20" height="13" rx="5" fill="#1eab94"/><rect x="8" y="7.5" width="16" height="8" rx="3" fill="#162927"/><path stroke="#64ddc5" stroke-width="2.5" d="M16 17v9M9 26h14M5 10v5M27 10v5"/><g fill="#acf8e7"><circle cx="12.5" cy="11.5" r="1.7"/><circle cx="19.5" cy="11.5" r="1.7"/></g></svg><span>Fabriek<small>Concept guide</small></span></h1>
+<h1><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="shell" x2=".7" y2="1">
+      <stop stop-color="#31bf71"/><stop offset=".48" stop-color="#008a77"/><stop offset="1" stop-color="#005659"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(5 32 32)">
+    <path d="M5 34C5 16 15 9 30 9h8c12 0 23 9 23 24v4c0 12-6 17-17 17H28C15 54 5 45 5 34Z" fill="url(#shell)" stroke="#0a2222" stroke-width="2.6"/>
+    <path d="M22 12h14q9 0 13 5H31Z" fill="#075652"/>
+    <ellipse cx="10" cy="33" rx="8.5" ry="12.5" fill="#1e3434" stroke="#0b1919" stroke-width="2"/>
+    <ellipse cx="9" cy="33" rx="4.3" ry="7.5" fill="#08201e" stroke="#83ffed" stroke-width="2.5"/>
+    <rect x="19" y="21" width="43" height="31" rx="13" fill="#081c1c" stroke="#66dfca" stroke-width="2.5"/>
+    <g fill="#a3fff2"><ellipse cx="30" cy="35" rx="3.9" ry="4.6"/><ellipse cx="51" cy="35" rx="3.9" ry="4.6"/></g>
+    <path d="M37 41q3.5 3.8 7 0" fill="none" stroke="#a3fff2" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg><span>Fabriek<small>Concept guide</small></span></h1>
 <nav aria-label="Pages"><a href="#projects"><span>01</span>Projects</a>
 <a href="#floor"><span>02</span>Project overview</a>
 <a href="#jobs"><span>03</span>Jobs</a>

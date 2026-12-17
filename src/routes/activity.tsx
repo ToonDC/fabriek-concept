@@ -1,5 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useFabriek } from "@/lib/fabriek/store";
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, EmptyState } from "@/components/fabriek/StateViews";
+import { PageHeader } from "@/components/fabriek/StateViews";
 import { ActivityList } from "@/components/fabriek/ActivityFeed";
 export const Route = createFileRoute("/activity")({
   head: () => ({
@@ -16,10 +18,20 @@ export const Route = createFileRoute("/activity")({
 });
 
 function Page() {
+  const { activity, sim } = useFabriek();
+  const mobile = useIsMobile();
   return (
     <div>
-      <PageHeader title="Activity" description="Fictional event stream from stations and agents." />
-      <div className="panel"><ActivityList /></div>
+      {(!mobile || sim === "loading") && (
+        <PageHeader
+          pose={activity.length ? "working" : "idle"}
+          title="Activity"
+          description="Fictional event stream from stations and agents."
+        />
+      )}
+      <div className="min-[900px]:panel">
+        <ActivityList />
+      </div>
     </div>
   );
 }

@@ -1,3 +1,13 @@
+import { FabHeader } from "./DashboardFab";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUp, Maximize2, MessageSquare, Minus, Plus } from "lucide-react";
@@ -63,43 +73,81 @@ function useFactoryChat() {
 }
 
 export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
+  const mobile = useIsMobile();
+  const [confirm, setConfirm] = useState(false);
   const { draft, setDraft, messages, send, reset, setOpen } = useFactoryChat();
+  const controls = (
+    <>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-base font-semibold">Factory chat</h1>
+        <p className="text-[11px] text-muted-foreground">Fabriek · UI preview</p>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        title="New conversation"
+        aria-label="New conversation"
+        className="max-[900px]:size-11"
+        onClick={() => (mobile && (draft || messages.length) ? setConfirm(true) : reset())}
+      >
+        <Plus />
+      </Button>
+      {compact && (
+        <>
+          <Button variant="ghost" size="icon-sm" asChild title="Expand chat">
+            <Link to="/chat" aria-label="Expand chat" onClick={() => setOpen(false)}>
+              <Maximize2 />
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title="Minimize chat"
+            aria-label="Minimize chat"
+            onClick={() => setOpen(false)}
+          >
+            <Minus />
+          </Button>
+        </>
+      )}
+    </>
+  );
   return (
     <section aria-label="Factory chat" className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
-        <MascotMark className="size-9" />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-base font-semibold">Factory chat</h1>
-          <p className="text-[11px] text-muted-foreground">Fabriek · UI preview</p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          title="New conversation"
-          aria-label="New conversation"
-          onClick={reset}
-        >
-          <Plus />
-        </Button>
-        {compact && (
-          <>
-            <Button variant="ghost" size="icon-sm" asChild title="Expand chat">
-              <Link to="/chat" aria-label="Expand chat" onClick={() => setOpen(false)}>
-                <Maximize2 />
-              </Link>
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Start a new conversation?</DialogTitle>
+            <DialogDescription>This clears the current messages and draft.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm(false)}>
+              Keep conversation
             </Button>
             <Button
-              variant="ghost"
-              size="icon-sm"
-              title="Minimize chat"
-              aria-label="Minimize chat"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                reset();
+                setConfirm(false);
+              }}
             >
-              <Minus />
+              Start new chat
             </Button>
-          </>
-        )}
-      </header>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {compact ? (
+        <header className="flex shrink-0 items-center gap-2 border-b px-4 py-3">
+          <MascotMark className="size-9" />
+          {controls}
+        </header>
+      ) : (
+        <FabHeader
+          pose={draft.trim() ? "waiting" : messages.length ? "idle" : "welcome"}
+          className="fab-dense shrink-0"
+        >
+          <header className="flex items-center gap-2">{controls}</header>
+        </FabHeader>
+      )}
       <Conversation className="min-h-0" aria-label="Chat messages">
         <ConversationContent className={cn("mx-auto w-full gap-5", !compact && "max-w-3xl py-8")}>
           <Message from="assistant">
@@ -143,7 +191,7 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
               Message added to this preview. The factory is not connected to chat yet.
             </p>
           )}
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <Button variant="link" size="sm" className="px-0" asChild>
               <Link to="/reviews">Review pending decisions</Link>
             </Button>
@@ -161,12 +209,20 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
             placeholder="Ask the factory…"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            className="min-h-20"
+            className="min-h-20 max-[900px]:min-h-11 max-[900px]:max-h-[20dvh]"
+            onKeyDown={(e) => {
+              if (mobile && e.key === "Escape") e.currentTarget.blur();
+            }}
             onPaste={(e) => {
               if (e.clipboardData.files.length) e.preventDefault();
             }}
           />
           <PromptInputFooter className="justify-end">
+            {mobile && (
+              <span className="mr-auto text-xs text-muted-foreground">
+                Simulation · No live connection
+              </span>
+            )}
             <PromptInputSubmit status="ready" disabled={!draft.trim()} aria-label="Send message">
               <ArrowUp />
             </PromptInputSubmit>

@@ -41,6 +41,7 @@ export function Stats({ file }: { file: FileChange }) {
 
 export type CodeFocus = Focus & { side: CodeSide; anchor: number; key: string };
 type DiffProps = {
+  navigation?: React.ReactNode;
   file: FileChange;
   pr: PullRequest;
   commits: string[];
@@ -105,7 +106,7 @@ function Lines({ file, pr, commits, focus, select, split }: DiffProps & { split:
   }
   function number(side: CodeSide, n: number | null) {
     const gutter =
-      "group/number relative w-9 shrink-0 select-none border-r border-foreground/5 pr-2 text-right";
+      "group/number relative w-9 max-[900px]:w-11 shrink-0 select-none border-r border-foreground/5 pr-2 text-right";
     if (n === null) return <span className={gutter} />;
     const active = selection?.side === side && n >= selection.start && n <= selection.end;
     return (
@@ -200,7 +201,7 @@ function Lines({ file, pr, commits, focus, select, split }: DiffProps & { split:
                   t.comments[0]!.body
                 }
                 className={cn(
-                  "flex items-center gap-1 rounded px-1 text-[11px] hover:underline",
+                  "flex items-center justify-center gap-1 rounded px-1 text-[11px] hover:underline max-[900px]:min-h-11 max-[900px]:min-w-11",
                   t.resolved ? "bg-success-soft text-success" : "bg-warning-soft text-warning",
                 )}
                 onClick={() => select(threadFocus(t))}
@@ -268,6 +269,7 @@ function Lines({ file, pr, commits, focus, select, split }: DiffProps & { split:
         return [
           content,
           <InlineDiscussion
+            passage={excerpt(file[side], focus)}
             key={focus.key}
             context={["code", pr.project, pr.id, file.path, commits, side]}
             focus={focus}
@@ -301,10 +303,11 @@ export function CodeDiff(props: DiffProps) {
   const [split, setSplit] = useState(false);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2">
+      <div className="diff-toolbar flex flex-wrap items-center gap-2 border-b min-[900px]:bg-muted/40 px-3 py-2 max-[900px]:sticky max-[900px]:top-[var(--head)] max-[900px]:bg-card max-[900px]:z-10">
         <FileCode2 className="size-4 text-primary" />
         <h2 className="min-w-0 break-all font-mono text-xs font-medium">{file.path}</h2>
         <Stats file={file} />
+        {props.navigation}
         <div className="ml-auto flex rounded-md border bg-background p-0.5">
           {[
             { label: "Unified", icon: Rows2 },

@@ -1,3 +1,5 @@
+import { MobileShell } from "./MobileShell";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
@@ -49,7 +51,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-const nav = [
+export const nav = [
   { to: "/", label: "Projects", icon: FolderGit2 },
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/jobs", label: "Jobs", icon: ListChecks },
@@ -355,6 +357,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const mobile = useIsMobile();
   const focused = useRouterState({
     select: (s) => ["/chat", "/planning", "/ide", "/agents"].includes(s.location.pathname),
   });
@@ -412,7 +415,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-16" : "lg:pl-60")}>
-        <TopBar onMenu={() => setMobileOpen(true)} />
+        {mobile ? <MobileShell items={nav} /> : <TopBar onMenu={() => setMobileOpen(true)} />}
         <main
           className={cn(
             "mx-auto grid w-full max-w-[1800px] gap-5 px-3 py-4 sm:px-4",
@@ -420,9 +423,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         >
           <div className="min-w-0">{children}</div>
-          {!focused && <AttentionRail />}
+          {!focused && !mobile && <AttentionRail />}
         </main>
-        <FloatingFactoryChat />
+        {!mobile && <FloatingFactoryChat />}
       </div>
     </div>
   );

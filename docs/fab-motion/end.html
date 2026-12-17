@@ -1,0 +1,237 @@
+<script>
+const $=q=>document.querySelector(q), all=q=>[...document.querySelectorAll(q)]
+const tracks=__CATALOG__
+const states=tracks.map(track=>track.label), assets=[]
+let touring=false
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const output=$('canvas'), screenCtx=output.getContext('2d'), slider=$('input'), stage=$('#stage')
+const surface=document.createElement('canvas')
+surface.width=surface.height=640
+const pen=surface.getContext('2d')
+let raf=0, selected=-1, position=0, playing=false, repeat=false, duration=0, prev=0
+let frames=[], painted=-1, target=0, busy=false, checkpoints=new Map(), native=false
+function file(i){
+  if(!assets[i]){
+    const bytes=atob($('#data'+i).textContent)
+    const a=assets[i]=new Uint8Array(bytes.length)
+    for(let n=0;n<bytes.length;n++)a[n]=bytes.charCodeAt(n)
+  }
+  return assets[i]
+}
+// Read each ANMF rectangle from the actual download. Wrap it in a still
+// WebP so the browser handles decompression, including its alpha channel.
+function unpack(bytes){
+  const view=new DataView(bytes.buffer), pieces=[]
+  let end=0
+  const u24=i=>view.getUint32(i,true)&0xffffff
+  for(let i=12;i<bytes.length;){
+    const length=view.getUint32(i+4,true)
+    if(view.getUint32(i)===0x414e4d46){
+      const offset=i+8, data=bytes.subarray(offset+16,offset+length)
+      const header=new Uint8Array(30), dv=new DataView(header.buffer)
+      dv.setUint32(0,0x52494646);dv.setUint32(4,22+data.length,true)
+      dv.setUint32(8,0x57454250);dv.setUint32(12,0x56503858)
+      header[16]=10;header[20]=16
+      header.set(bytes.subarray(offset+6,offset+12),24)
+      end+=u24(offset+12)
+      pieces.push({end,x:2*u24(offset),y:2*u24(offset+3),w:1+u24(offset+6),h:1+u24(offset+9),
+        clear:bytes[offset+15]&1,replace:bytes[offset+15]&2,
+        blob:new Blob([header,data],{type:'image/webp'})})
+    }
+    i+=8+length+(length%2)
+  }
+  return pieces
+}
+async function draw(){
+  if(busy||native)return
+  busy=true
+  try{
+    while(painted!==target){
+      if(target<painted){
+        const index=Math.max(-1,...Array.from(checkpoints.keys()).filter(n=>n<=target))
+        pen.clearRect(0,0,640,640)
+        if(index!==-1)pen.drawImage(checkpoints.get(index),0,0)
+        painted=index
+        if(painted===target){present();break}
+      }
+      const list=frames, n=painted+1, parts=list[n], last=list[painted]
+      const img=await createImageBitmap(parts.blob)
+      if(list!==frames){img.close();continue}
+      if(last?.clear)pen.clearRect(last.x,last.y,last.w,last.h)
+      if(parts.replace)pen.clearRect(parts.x,parts.y,parts.w,parts.h)
+      pen.drawImage(img,parts.x,parts.y)
+      img.close()
+      painted=n
+      if(n%12===0&&!checkpoints.has(n)){
+        const snap=surface.cloneNode();snap.getContext('2d').drawImage(surface,0,0);checkpoints.set(n,snap)
+      }
+      if(n<=target&&(playing||n===target))present()
+    }
+  }catch(error){
+    console.warn('Using native WebP playback',error)
+    native=true;$('#tour').hidden=true
+    console.warn('Motion controls require WebP frame support')
+    $('#controls').hidden=true
+    output.hidden=true
+    $('#fallback').hidden=false
+    showNative()
+  }finally{busy=false}
+}
+function showNative(){
+  const img=$('#fallback')
+  if(img.src)URL.revokeObjectURL(img.src)
+  img.src=URL.createObjectURL(new Blob([file(selected)],{type:'image/webp'}))
+}
+function present(){
+  screenCtx.clearRect(0,0,640,640)
+  screenCtx.drawImage(surface,0,0)
+}
+function fmt(ms){return '0:0'+Math.floor(ms/1000)}
+function seek(ms){
+  position=ms;slider.value=ms
+  slider.style.setProperty('--pos',(100*ms/duration)+'%')
+  slider.setAttribute('aria-valuetext',(ms/1000).toFixed(2)+' seconds')
+  const stamp=fmt(ms)+' <span>/ '+fmt(duration)+'</span>'
+  if($('#time').innerHTML!==stamp)$('#time').innerHTML=stamp
+  const index=frames.findIndex(f=>f.end>ms)
+  target=index<0?frames.length-1:index
+  draw()
+}
+function transport(on){
+  playing=on;prev=performance.now()
+  cancelAnimationFrame(raf)
+  if(playing)raf=requestAnimationFrame(animate)
+  $('#play use').setAttribute('href',on?'#pause':'#start')
+  $('#play').setAttribute('aria-label',on?'Pause':'Play')
+  $('#play').title=(on?'Pause':'Play')+' (space)'
+}
+function toggle(){if(position===duration)seek(0);transport(!playing)}
+function animate(now){
+  if(playing&&!document.hidden&&!native){
+    let ms=position+Math.max(0,now-prev)*Number($('.speed select').value)
+    if(ms>=duration){
+      if(touring&&selected+1<tracks.length){choose(selected+1,true,true);return}
+      if(touring)setTour(false)
+      if(repeat)ms%=duration
+      else{ms=duration;transport(false)}
+    }
+    seek(ms)
+  }
+  prev=now
+  if(playing&&!native)raf=requestAnimationFrame(animate)
+}
+function setTour(value){
+  touring=value
+  const b=$('#tour')
+  b.setAttribute('aria-pressed',value)
+  b.setAttribute('aria-label',value?'Stop sequence':'Play all')
+  b.querySelector('use').setAttribute('href',value?'#pause':'#start')
+  b.querySelector('.label').innerHTML=value?'Stop tour<small>'+(selected+1)+' of '+tracks.length+'</small>':'Play all<small>'+tracks.reduce((sum,t)=>sum+t.seconds,0)+' sec · Once</small>'
+}
+function choose(i,manual=true,tour=false){
+  selected=i
+  const label=states[i], bytes=file(i)
+  setTour(tour)
+  $('#picker').value=String(i)
+  duration=tracks[i].seconds*1000;slider.max=duration
+  repeat=!tour&&tracks[i].loop;$('#loop').setAttribute('aria-pressed',repeat)
+  $('#status').textContent=label
+  $('#status').style.setProperty('--accent',tracks[i].color)
+  $('#file').textContent=tracks[i].id+'.webp'
+  $('#save span').textContent='Download '+label
+  $('#save small').textContent=(bytes.length/1e6).toFixed(1)+' MB'
+  all('button[data-state]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.state)===i))
+  checkpoints.clear();painted=-1;pen.clearRect(0,0,640,640)
+  frames=unpack(bytes)
+  if(native){showNative();return}
+  transport(manual||!reduce.matches)
+  seek(0)
+}
+tracks.forEach(({label,thumb,color,seconds,loop},i)=>{
+  const b=document.createElement('button')
+  b.dataset.state=i
+  b.setAttribute('aria-label',label)
+  b.title=label+(i<9?' ('+(i+1)+')':'')
+  b.className='state'
+  b.innerHTML='<span class="face" style="background:'+color+'1a"><img alt="" src="data:image/webp;base64,'+thumb+'"></span><span class="label">'+label+'<small>'+seconds+' sec · '+(loop?'Loop':'Once')+'</small></span>'
+  b.onclick=()=>choose(i)
+  $('.choices').append(b)
+  $('#picker').add(new Option(label,i))
+})
+const tour=document.createElement('button')
+tour.id='tour';tour.className='state'
+tour.innerHTML='<svg><use href="#start"/></svg><span class="label"></span>'
+tour.onclick=()=>{if(touring){setTour(false);transport(false)}else choose(0,true,true)}
+$('.choices').append(tour)
+function step(d){choose((selected+d+tracks.length)%tracks.length)}
+$('#picker').onchange=e=>choose(Number(e.target.value))
+$('#back').onclick=()=>step(-1)
+$('#next').onclick=()=>step(1)
+all('.bgset button').forEach(b=>b.onclick=()=>{
+  stage.dataset.bg=b.dataset.bg
+  all('.bgset button').forEach(x=>x.setAttribute('aria-pressed',b===x))
+})
+$('#play').onclick=toggle;output.onclick=toggle
+$('#reset').onclick=()=>{seek(0);transport(true)}
+$('#loop').onclick=()=>{
+  setTour(false);repeat=!repeat;$('#loop').setAttribute('aria-pressed',repeat)
+  if(repeat&&position===duration){seek(0);transport(true)}
+}
+slider.oninput=()=>{transport(false);seek(+slider.value)}
+$('#expand').onclick=()=>{
+  const big=$('#player').classList.toggle('big')
+  $('#expand use').setAttribute('href',big?'#min':'#max')
+  $('#expand').title=big?'Exit expanded preview':'Expand preview'
+  $('#expand').setAttribute('aria-label',$('#expand').title)
+  $('header').inert=$('aside').inert=big
+}
+document.onkeydown=e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  if(e.key==='Escape'&&$('#player').classList.contains('big'))$('#expand').click()
+  if(e.target.matches('select'))return
+  if(/^[1-9]$/.test(e.key))choose(Number(e.key)-1)
+  if(e.target!==slider&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+    e.preventDefault();step(e.key==='ArrowRight'?1:-1)
+  }
+  if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+  if(e.target===slider&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){
+    e.preventDefault();transport(false);seek(Math.max(0,Math.min(duration,position+(e.key==='ArrowRight'?42:-42))))
+  }
+}
+document.onvisibilitychange=()=>prev=performance.now()
+reduce.addEventListener('change',()=>{if(reduce.matches)transport(false)})
+function save(blob,name){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob);a.download=name;a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('#save').onclick=()=>save(new Blob([file(selected)],{type:'image/webp'}),tracks[selected].id+'.webp')
+// Store compressed images unchanged in a standard ZIP archive.
+$('#all').onclick=()=>{
+  const crcTable=Uint32Array.from({length:256},(_,c)=>{
+    for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)
+    return c
+  })
+  let offset=0,centralSize=0
+  const records=[],central=[]
+  tracks.forEach(({id},i)=>{
+    const bytes=file(i),name=new TextEncoder().encode(id+'.webp')
+    let crc=-1
+    for(const byte of bytes)crc=(crc>>>8)^crcTable[(crc^byte)&255]
+    const header=new Uint8Array(30), h=new DataView(header.buffer)
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(12,0x21,true)
+    h.setUint32(14,~crc,true);h.setUint32(18,bytes.length,true);h.setUint32(22,bytes.length,true)
+    h.setUint16(26,name.length,true)
+    records.push(header,name,bytes)
+    const entry=new Uint8Array(46),d=new DataView(entry.buffer)
+    d.setUint32(0,0x02014b50,true);d.setUint16(4,20,true);entry.set(header.subarray(4),6)
+    d.setUint32(42,offset,true);central.push(entry,name)
+    centralSize+=entry.length+name.length;offset+=header.length+name.length+bytes.length
+  })
+  const end=new DataView(new ArrayBuffer(22))
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,tracks.length,true);end.setUint16(10,tracks.length,true)
+  end.setUint32(12,centralSize,true);end.setUint32(16,offset,true)
+  save(new Blob([...records,...central,end.buffer],{type:'application/zip'}),'fab-animations.zip')
+}
+choose(0,false)
+</script></body></html>

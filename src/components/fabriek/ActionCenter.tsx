@@ -16,7 +16,7 @@ import { SnoozeControl, SampleUpdate } from "./SnoozeControl";
 import { cn } from "@/lib/utils";
 import { LoadingRows } from "./StateViews";
 
-function RecentChanges() {
+export function RecentChanges() {
   const { changes, markChangesSeen, projectName, openAction: open } = useFabriek();
   const completed = changes.filter((c) => c.completed).length;
   const ready = changes.filter((c) => c.kind === "pr").length;
