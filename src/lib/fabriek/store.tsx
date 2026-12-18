@@ -135,10 +135,12 @@ interface FabriekState {
   visibleJobs: Job[];
   activity: ActivityEvent[];
   selectedJobId: string | null;
-  openJob: (id: string | null) => void;
+  selectedRunId: string | null;
+  openJob: (id: string | null, runId?: string) => void;
   approve: (id: string) => void;
   requestChanges: (id: string, note: string) => void;
   grantPermission: (id: string) => void;
+  denyPermission: (id: string) => void;
   decisions: Record<string, { kind: "approved" | "changes"; note?: string; time: string }>;
   /** True when sample work may animate (connected, fresh data). */
   motionAllowed: boolean;
@@ -181,6 +183,11 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>(seedProjects);
   const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
+  const openJob = useCallback((id: string | null, runId?: string) => {
+    setSelectedJobId(id);
+    setSelectedRunId(runId ?? null);
+  }, []);
   const [decisions, setDecisions] = useState<FabriekState["decisions"]>({});
 
   const [selectedWorker, setSelectedWorker] = useState<string | null>(null);
@@ -357,11 +364,23 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const grantPermission = useCallback((id: string) => {
+  function resolvePermission(id: string, decision: "allowed" | "denied") {
+    if (
+      sim === "disconnected" ||
+      !jobs.some((j) => j.id === id && j.attention?.kind === "permission")
+    )
+      return;
     setJobs((prev) =>
       prev.map((j) =>
         j.id === id
-          ? { ...j, work: "running", attention: undefined, updated: "just now", updatedMin: 0 }
+          ? {
+              ...j,
+              toolDecision: decision,
+              work: "running",
+              attention: undefined,
+              updated: "just now",
+              updatedMin: 0,
+            }
           : j,
       ),
     );
@@ -369,9 +388,12 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
       jobId: id,
       kind: "permission",
       actor: "You",
-      text: "allowed tool use once: cargo add toml_edit",
+      text:
+        decision === "allowed"
+          ? "allowed tool use once: cargo add toml_edit"
+          : "denied tool use: cargo add toml_edit",
     });
-  }, []);
+  }
 
   const visibleJobs = useMemo(() => {
     if (sim === "empty" || sim === "loading") return [];
@@ -391,7 +413,7 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     updateReview,
     queue,
     openAction: (item) => {
-      if (item.kind === "job") setSelectedJobId(item.id);
+      if (item.kind === "job") openJob(item.id);
       else if (item.kind === "pr") openPR(item.id);
       else setSelectedWorker(item.id);
     },
@@ -531,10 +553,12 @@ export function FabriekProvider({ children }: { children: ReactNode }) {
     visibleJobs,
     activity: sim === "empty" ? [] : activity,
     selectedJobId,
-    openJob: setSelectedJobId,
+    selectedRunId,
+    openJob,
     approve,
     requestChanges,
-    grantPermission,
+    grantPermission: (id) => resolvePermission(id, "allowed"),
+    denyPermission: (id) => resolvePermission(id, "denied"),
     decisions,
     motionAllowed: sim === "live",
   };

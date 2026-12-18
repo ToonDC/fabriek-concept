@@ -270,3 +270,33 @@ it("keeps a mobile agent edit in its dialog through preview and cancelled discar
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText("New instructions")).toBeVisible();
 });
+
+it("keeps the factory composer model and effort when expanding the floating chat", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const page = (compact: boolean) => (
+    <FabriekProvider>
+      <FactoryChatProvider>
+        <FactoryChatSurface compact={compact} />
+      </FactoryChatProvider>
+    </FabriekProvider>
+  );
+  const view = render(page(true));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Model/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Claude Sonnet 4" }));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Effort/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Low" }));
+  fireEvent.click(screen.getByText("Summarize project progress"));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await screen.findByText("Claude Sonnet 4 · Low");
+  view.rerender(page(false));
+  expect(screen.getByRole("button", { name: /^Model/ })).toHaveTextContent("Claude Sonnet 4");
+  expect(screen.getByRole("button", { name: /^Effort/ })).toHaveTextContent("Low");
+  expect(screen.getByText("Claude Sonnet 4 · Low")).toBeVisible();
+});

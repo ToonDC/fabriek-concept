@@ -1,3 +1,6 @@
+import { ModelSelector } from "@/components/ai-elements/model-selector";
+import { defaultOptions, type ChatOptions } from "@/lib/fabriek/chat-models";
+import { useFabriek } from "@/lib/fabriek/store";
 import { FabHeader } from "./DashboardFab";
 import {
   Dialog,
@@ -8,7 +11,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUp, Maximize2, MessageSquare, Minus, Plus } from "lucide-react";
 import {
@@ -27,12 +30,15 @@ import { Button } from "@/components/ui/button";
 import { MascotMark } from "./Brand";
 import { cn } from "@/lib/utils";
 
+type Exchange = { text: string; reply: string; options: ChatOptions };
 type ChatState = {
   open: boolean;
   setOpen: (open: boolean) => void;
   draft: string;
   setDraft: (draft: string) => void;
-  messages: string[];
+  messages: Exchange[];
+  options: ChatOptions;
+  setOptions: (options: ChatOptions) => void;
   send: (text: string) => void;
   reset: () => void;
 };
@@ -41,7 +47,40 @@ const ChatContext = createContext<ChatState | null>(null);
 export function FactoryChatProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<Exchange[]>([]);
+  const [options, setOptions] = useState(defaultOptions);
+  const { jobs, prs, sim } = useFabriek();
+  function respond(text: string) {
+    if (sim === "empty" || sim === "loading") return "There’s no factory snapshot available yet.";
+    const limit = options.effort === "Low" ? 1 : options.effort === "High" ? 6 : 3;
+    if (/merge|pull request|\bPRs?\b/i.test(text)) {
+      const ready = prs.filter((pr) => pr.state === "Ready to merge");
+      if (!ready.length) return "No pull requests are ready to merge.";
+      return ready
+        .slice(0, limit)
+        .map((pr) => pr.ref + " · " + pr.title)
+        .join("\n");
+    }
+    const active = jobs.filter((job) => job.lifecycle === "active");
+    const needs = jobs.filter((job) => job.attention);
+    const attention = /attention|blocked|decision/i.test(text);
+    const matches = jobs.filter((job) => text.toLowerCase().includes(job.id.toLowerCase()));
+    const list = matches.length ? matches : attention ? needs : active;
+    const heading = matches.length
+      ? "Matching jobs"
+      : attention
+        ? needs.length + " jobs need attention."
+        : active.length +
+          " active jobs · " +
+          jobs.filter((job) => job.lifecycle === "completed").length +
+          " completed";
+    return [
+      heading,
+      ...list
+        .slice(0, limit)
+        .map((job) => job.id + " · " + job.title + " — " + (job.attention?.reason ?? job.work)),
+    ].join("\n");
+  }
   return (
     <ChatContext.Provider
       value={{
@@ -50,9 +89,11 @@ export function FactoryChatProvider({ children }: { children: ReactNode }) {
         draft,
         setDraft,
         messages,
+        options,
+        setOptions,
         send: (text) => {
           if (!text.trim()) return;
-          setMessages((prev) => [...prev, text.trim()]);
+          setMessages((prev) => [...prev, { text: text.trim(), reply: respond(text), options }]);
           setDraft("");
         },
         reset: () => {
@@ -75,7 +116,7 @@ function useFactoryChat() {
 export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
   const mobile = useIsMobile();
   const [confirm, setConfirm] = useState(false);
-  const { draft, setDraft, messages, send, reset, setOpen } = useFactoryChat();
+  const { draft, setDraft, messages, options, setOptions, send, reset, setOpen } = useFactoryChat();
   const controls = (
     <>
       <div className="min-w-0 flex-1">
@@ -174,23 +215,28 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
               ))}
             </div>
           )}
-          {messages.map((text, index) => (
-            <Message key={index} from="user">
-              <MessageContent className="group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
-                <MessageResponse
-                  skipHtml
-                  disallowedElements={["img", "iframe", "video", "audio", "script", "style"]}
-                >
-                  {text}
-                </MessageResponse>
-              </MessageContent>
-            </Message>
+          {messages.map(({ text, reply, options }, index) => (
+            <Fragment key={index}>
+              <Message from="user">
+                <MessageContent className="group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
+                  <MessageResponse
+                    skipHtml
+                    disallowedElements={["img", "iframe", "video", "audio", "script", "style"]}
+                  >
+                    {text}
+                  </MessageResponse>
+                </MessageContent>
+              </Message>
+              <Message from="assistant">
+                <strong className="text-xs text-primary">
+                  {options.model} · {options.effort}
+                </strong>
+                <MessageContent className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {reply}
+                </MessageContent>
+              </Message>
+            </Fragment>
           ))}
-          {messages.length > 0 && (
-            <p role="status" className="text-xs text-muted-foreground">
-              Message added to this preview. The factory is not connected to chat yet.
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <Button variant="link" size="sm" className="px-0" asChild>
               <Link to="/reviews">Review pending decisions</Link>
@@ -217,17 +263,16 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
               if (e.clipboardData.files.length) e.preventDefault();
             }}
           />
-          <PromptInputFooter className="justify-end">
-            {mobile && (
-              <span className="mr-auto text-xs text-muted-foreground">
-                Simulation · No live connection
-              </span>
-            )}
+          <PromptInputFooter className="gap-1 px-2">
+            <ModelSelector value={options} onChange={setOptions} />
             <PromptInputSubmit status="ready" disabled={!draft.trim()} aria-label="Send message">
               <ArrowUp />
             </PromptInputSubmit>
           </PromptInputFooter>
         </PromptInput>
+        <p className="mt-1 text-center text-[11px] text-muted-foreground">
+          Simulation · Sample factory data
+        </p>
       </div>
     </section>
   );

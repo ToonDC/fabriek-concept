@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fabriek · Run chat study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #1f292a;
+      --sub: #576766;
+      --line: #d5e2df;
+      --sea: #006e60;
+      --mint: #d6f5ee;
+      --bg: #f4f8f7;
+    }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+      background: var(--bg);
+    }
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-weight: 550;
+    }
+    button:hover,
+    select:hover {
+      background: #edf6f3;
+    }
+    :focus-visible {
+      outline: 3px solid #309c92;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .primary {
+      color: white;
+      background: var(--sea);
+      border-color: transparent;
+    }
+    .primary:hover {
+      background: #05544b;
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      vertical-align: middle;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    small,
+    .small {
+      font-size: 12px;
+      color: var(--sub);
+    }
+    code,
+    .mono {
+      font:
+        12px/1.6 ui-monospace,
+        monospace;
+      color: var(--sea);
+    }
+    header {
+      height: 60px;
+      background: white;
+      border-bottom: 1px solid var(--line);
+      padding: 0 24px;
+    }
+    header img {
+      width: 32px;
+    }
+    header strong {
+      font-size: 17px;
+    }
+    header small {
+      margin-left: auto;
+    }
+    main {
+      width: min(1200px, 94%);
+      margin: 38px auto;
+    }
+    h1 {
+      font-size: 26px;
+      letter-spacing: -0.7px;
+    }
+    .list {
+      margin-top: 20px;
+      display: grid;
+      gap: 12px;
+    }
+    .run {
+      display: flex;
+      align-items: center;
+      text-align: left;
+      gap: 14px;
+      padding: 20px;
+      width: 100%;
+    }
+    .run small {
+      display: block;
+      font-weight: 400;
+      margin-top: 3px;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--mint);
+      color: var(--sea);
+    }
+    .run svg:last-child {
+      margin-left: auto;
+      flex: none;
+    }
+    dialog {
+      inset: 0 0 0 auto;
+      margin: 0;
+      padding: 0;
+      width: min(576px, 100%);
+      height: 100dvh;
+      max-height: 100dvh;
+      max-width: 100%;
+      border: 0;
+      color: inherit;
+      box-shadow: -10px 0 42px #09282516;
+    }
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    dialog::backdrop {
+      background: #10262254;
+    }
+    dialog.wide {
+      width: 100%;
+    }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 20px;
+      gap: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .top h2 {
+      letter-spacing: -0.5px;
+      font-size: 20px;
+      line-height: 1.3;
+      margin-top: 4px;
+    }
+    .controls {
+      gap: 4px;
+    }
+    .icon {
+      padding: 0;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      color: var(--sub);
+    }
+    .icon[aria-pressed="true"] {
+      color: var(--sea);
+      background: var(--mint);
+    }
+    .body {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+    }
+    #job,
+    #chat {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    #job {
+      overflow: auto;
+      gap: 22px;
+      padding: 24px;
+    }
+    #job h3 {
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+    #job p {
+      color: var(--sub);
+    }
+    #job ol {
+      padding-left: 22px;
+      margin: 6px 0;
+    }
+    #job li {
+      padding: 5px;
+    }
+    #job .active {
+      color: var(--sea);
+      font-weight: 600;
+    }
+    #chat {
+      display: none;
+      position: relative;
+    }
+    .chatting #chat {
+      display: flex;
+    }
+    .chatting #job {
+      display: none;
+    }
+    .wide.chatting #job {
+      display: flex;
+      background: var(--bg);
+      border-right: 1px solid var(--line);
+    }
+    .wide.chatting #chat {
+      flex: 1.5;
+    }
+    .bar {
+      padding: 12px 20px;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    select {
+      font-size: 13px;
+      font-weight: 550;
+      min-height: 38px;
+      max-width: 100%;
+      padding: 7px;
+    }
+    #status {
+      font-size: 12px;
+      color: var(--sea);
+      font-weight: 600;
+    }
+    #status:before {
+      content: "";
+      display: inline-block;
+      background: currentColor;
+      border-radius: 50%;
+      width: 7px;
+      height: 7px;
+      margin-right: 6px;
+    }
+    #status.wait {
+      color: #985002;
+    }
+    #feed {
+      overflow: auto;
+      overscroll-behavior: contain;
+      flex: 1;
+      padding: 20px;
+      scrollbar-gutter: stable;
+    }
+    .entry {
+      margin: 0 auto 20px;
+      max-width: 740px;
+      overflow-wrap: anywhere;
+    }
+    .entry.user {
+      margin-right: 0;
+      max-width: 88%;
+      width: fit-content;
+      background: #e6f5f1;
+      color: #15443d;
+      padding: 10px 14px;
+      border-radius: 14px 14px 3px 14px;
+      white-space: pre-wrap;
+    }
+    .entry strong {
+      display: block;
+      font-size: 13px;
+      color: var(--sea);
+      margin-bottom: 6px;
+    }
+    .entry small {
+      display: block;
+      margin-top: 5px;
+    }
+    details {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    summary {
+      cursor: pointer;
+      padding: 11px 14px;
+      font-weight: 550;
+      font-size: 13px;
+    }
+    pre {
+      margin: 0;
+      background: #142b2e;
+      color: #b8f5de;
+      padding: 14px;
+      font:
+        12px/1.75 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .permission {
+      border: 1px solid #e6c797;
+      background: #fff9ed;
+      padding: 16px;
+      border-radius: 10px;
+    }
+    .permission strong {
+      color: #794109;
+    }
+    .permission .row {
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    form {
+      padding: 10px 18px 16px;
+      position: relative;
+    }
+    .box {
+      max-width: 740px;
+      margin: auto;
+      border: 1px solid #b8ceca;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 2px 6px #1935330a;
+    }
+    .box:focus-within {
+      border-color: var(--sea);
+    }
+    textarea {
+      display: block;
+      background: transparent;
+      resize: none;
+      border: none;
+      width: 100%;
+      outline: none !important;
+      min-height: 55px;
+    }
+    .box .row {
+      justify-content: space-between;
+    }
+    #latest {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 20px;
+      box-shadow: 0 3px 12px #163c3930;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    #sim {
+      display: block;
+      text-align: center;
+      margin-top: 7px;
+      font-size: 11px;
+    }
+    @media (max-width: 899px) {
+      dialog {
+        width: 100%;
+      }
+      #expand {
+        display: none;
+      }
+      .icon {
+        width: 44px;
+        height: 44px;
+      }
+      .top {
+        padding: 12px 14px;
+        gap: 4px;
+      }
+      .top h2 {
+        font-size: 17px;
+      }
+      .bar {
+        padding: 9px 14px;
+        gap: 6px;
+      }
+      #feed {
+        padding: 16px;
+      }
+      form {
+        padding: 6px 12px max(10px, env(safe-area-inset-bottom));
+      }
+      select,
+      button {
+        min-height: 44px;
+      }
+      textarea {
+        font-size: 16px;
+        min-height: 42px;
+      }
+      .wide.chatting #job {
+        display: none;
+      }
+      header {
+        padding: 0 10px;
+      }
+      .run {
+        padding: 14px;
+        gap: 10px;
+      }
+    }
+  </style>
+  <header class="row">
+    <img
+      alt=""
+      src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InNoZWxsIiB4Mj0iLjciIHkyPSIxIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzMxYmY3MSIvPjxzdG9wIG9mZnNldD0iLjQ4IiBzdG9wLWNvbG9yPSIjMDA4YTc3Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDA1NjU5Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSg1IDMyIDMyKSI+CiAgICA8cGF0aCBkPSJNNSAzNEM1IDE2IDE1IDkgMzAgOWg4YzEyIDAgMjMgOSAyMyAyNHY0YzAgMTItNiAxNy0xNyAxN0gyOEMxNSA1NCA1IDQ1IDUgMzRaIiBmaWxsPSJ1cmwoI3NoZWxsKSIgc3Ryb2tlPSIjMGEyMjIyIiBzdHJva2Utd2lkdGg9IjIuNiIvPgogICAgPHBhdGggZD0iTTIyIDEyaDE0cTkgMCAxMyA1SDMxWiIgZmlsbD0iIzA3NTY1MiIvPgogICAgPGVsbGlwc2UgY3g9IjEwIiBjeT0iMzMiIHJ4PSI4LjUiIHJ5PSIxMi41IiBmaWxsPSIjMWUzNDM0IiBzdHJva2U9IiMwYjE5MTkiIHN0cm9rZS13aWR0aD0iMiIvPgogICAgPGVsbGlwc2UgY3g9IjkiIGN5PSIzMyIgcng9IjQuMyIgcnk9IjcuNSIgZmlsbD0iIzA4MjAxZSIgc3Ryb2tlPSIjODNmZmVkIiBzdHJva2Utd2lkdGg9IjIuNSIvPgogICAgPHJlY3QgeD0iMTkiIHk9IjIxIiB3aWR0aD0iNDMiIGhlaWdodD0iMzEiIHJ4PSIxMyIgZmlsbD0iIzA4MWMxYyIgc3Ryb2tlPSIjNjZkZmNhIiBzdHJva2Utd2lkdGg9IjIuNSIvPgogICAgPGcgZmlsbD0iI2EzZmZmMiI+PGVsbGlwc2UgY3g9IjMwIiBjeT0iMzUiIHJ4PSIzLjkiIHJ5PSI0LjYiLz48ZWxsaXBzZSBjeD0iNTEiIGN5PSIzNSIgcng9IjMuOSIgcnk9IjQuNiIvPjwvZz4KICAgIDxwYXRoIGQ9Ik0zNyA0MXEzLjUgMy44IDcgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTNmZmYyIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPC9nPgo8L3N2Zz4K"
+    /><strong>Fabriek</strong><small>Interactive study · Simulated runs</small>
+  </header>
+  <main>
+    <h1>Agent runs</h1>
+    <p>Open a job, then use the chat icon to follow its run.</p>
+    <div class="list"></div>
+  </main>
+  <dialog aria-labelledby="title">
+    <div class="top">
+      <div>
+        <div class="mono" id="project"></div>
+        <h2 id="title"></h2>
+      </div>
+      <div class="row controls">
+        <button
+          class="icon"
+          id="toggle"
+          aria-pressed="true"
+          aria-controls="chat"
+          aria-label="Run chat"
+          title="Run chat"
+        ></button>
+        <button
+          class="icon"
+          id="expand"
+          aria-label="Expand to full screen"
+          title="Expand to full screen"
+        ></button>
+        <button class="icon" id="close" aria-label="Close job" title="Close job"></button>
+      </div>
+    </div>
+    <div class="body">
+      <section id="job">
+        <div>
+          <h3>Overview</h3>
+          <p id="description"></p>
+        </div>
+        <div>
+          <h3>Production line</h3>
+          <ol>
+            <li>Specification</li>
+            <li>Planning</li>
+            <li class="active">Implementation</li>
+            <li>Testing</li>
+            <li>Reviews</li>
+            <li>Validation</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Current activity</h3>
+          <p id="activity"></p>
+        </div>
+        <div><button id="follow">Follow run</button></div>
+      </section>
+      <section id="chat" aria-label="Run chat">
+        <div class="row bar">
+          <select id="run" aria-label="Switch demo run"></select
+          ><span id="status" role="status"></span>
+        </div>
+        <div id="feed" tabindex="0" aria-label="Conversation and output"></div>
+        <form>
+          <button id="latest" type="button" hidden>↓ Jump to latest</button>
+          <div class="box">
+            <textarea aria-label="Message this run" rows="2" maxlength="1600"></textarea>
+            <div class="row">
+              <small id="hint"></small
+              ><button class="primary" type="submit" id="send">Send ↑</button>
+            </div>
+          </div>
+          <small id="sim">Simulated runs · No messages or commands leave this page</small>
+        </form>
+      </section>
+    </div>
+  </dialog>
+  <script>
+    const $ = (q) => document.querySelector(q),
+      dialog = $("dialog"),
+      feed = $("#feed"),
+      input = $("textarea");
+    const icon = (d) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + d + '"/></svg>';
+    $("#toggle").innerHTML = icon(
+      "M21 14a4 4 0 0 1-4 4H9l-6 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z M8 9h8 M8 13h5",
+    );
+    $("#close").innerHTML = icon("M6 6l12 12M18 6 6 18");
+    const runs = [
+      {
+        label: "Forge-2 · Codex",
+        job: "Atlas Editor · FB-1042",
+        title: "Add workspace search",
+        description: "Index files off the UI thread and skip ignored directories.",
+        activity: "Editing src/search/indexer.ts",
+        draft: "",
+        items: [
+          ["user", "Add workspace search. Keep the interface responsive on large projects."],
+          [
+            "agent",
+            "I found the file walker. I’ll reuse its ignore rules and run the indexer in a worker.",
+          ],
+          [
+            "tool",
+            "Read 3 files",
+            "src/search/indexer.ts\nsrc/files/walker.ts\nsrc/workers/index.ts",
+          ],
+          [
+            "tool",
+            "Test the search index",
+            "❯ npm test -- search\n✓ skips ignored files\n✓ matches partial filenames\n… indexing 10,000 files",
+            true,
+          ],
+          [
+            "agent",
+            "The first two tests pass. I’m checking how the index behaves when files change during a search.",
+          ],
+        ],
+      },
+      {
+        label: "Forge-4 · Claude Code",
+        job: "Ledger · FB-1047",
+        title: "Migrate settings to TOML",
+        description: "Preserve existing comments when changing settings.",
+        activity: "Waiting for a tool decision",
+        pending: true,
+        draft: "",
+        items: [
+          ["user", "Migrate the settings file and keep its existing comments."],
+          [
+            "agent",
+            "The current serializer strips comments. I’d like to use toml_edit to preserve them.",
+          ],
+          ["tool", "Read Cargo.toml", '[dependencies]\nserde = "1"'],
+          ["permission", "Allow this dependency change?", "cargo add toml_edit"],
+        ],
+      },
+    ];
+    let idx = 0;
+    function status() {
+      const r = runs[idx];
+      $("#status").textContent = r.pending
+        ? "Needs approval"
+        : r.busy
+          ? "Sending…"
+          : "Following run";
+      $("#status").classList.toggle("wait", !!r.pending);
+      $("#hint").textContent = r.pending
+        ? "Resolve the request to send"
+        : idx === 0
+          ? "Steer the active turn"
+          : "After current tools finish";
+      $("#send").disabled = r.pending || r.busy || !r.draft.trim();
+      input.placeholder = "Message " + r.label.split(" ")[0] + "…";
+    }
+    function bottom() {
+      feed.scrollTop = feed.scrollHeight;
+      $("#latest").hidden = true;
+    }
+    function nearEnd() {
+      return feed.scrollHeight - feed.scrollTop - feed.clientHeight < 35;
+    }
+    feed.onscroll = () => ($("#latest").hidden = nearEnd());
+    $("#latest").onclick = bottom;
+    function node(tag, t, parent) {
+      const n = document.createElement(tag);
+      n.textContent = t;
+      parent.append(n);
+      return n;
+    }
+    function entry(r, part) {
+      const [kind, body, extra, open] = part;
+      const box = node("div", "", feed);
+      box.className = "entry " + kind;
+      if (kind === "tool") {
+        const tool = node("details", "", box);
+        tool.open = !!open;
+        node("summary", body, tool);
+        node("pre", extra, tool);
+        tool.ontoggle = () => {
+          part[3] = tool.open;
+          $("#latest").hidden = nearEnd();
+        };
+      } else if (kind === "permission") {
+        node("strong", body, box);
+        node("code", extra, box);
+        const actions = node("div", "", box);
+        actions.className = "row";
+        for (const answer of ["Allow once", "Deny"]) {
+          const b = node("button", answer, actions);
+          b.onclick = () => {
+            if (!r.pending) return;
+            r.pending = false;
+            r.activity =
+              answer === "Deny" ? "Reviewing alternatives" : "Checking dependency compatibility";
+            part.splice(
+              0,
+              part.length,
+              "decision",
+              answer === "Deny" ? "Dependency change denied" : "Allowed once",
+              extra,
+            );
+            box.className = "entry";
+            box.replaceChildren();
+            node("strong", part[1], box);
+            node("code", extra, box);
+            $("#activity").textContent = r.activity;
+            add(r, [
+              "agent",
+              answer === "Deny"
+                ? "I’ll look for an approach using the existing dependencies."
+                : "I’ll check the dependency and run the migration tests.",
+            ]);
+            status();
+            bottom();
+            input.focus();
+          };
+        }
+      } else {
+        if (kind === "agent") node("strong", r.label, box);
+        node("div", body, box);
+        if (extra) node("small", extra, box);
+      }
+      return box;
+    }
+    function add(r, part) {
+      r.items.push(part);
+      if (r !== runs[idx]) return;
+      const follow = nearEnd();
+      const box = entry(r, part);
+      if (follow) bottom();
+      else $("#latest").hidden = false;
+      return box;
+    }
+    function selectRun(i) {
+      if (feed.childElementCount) runs[idx].offset = nearEnd() ? null : feed.scrollTop;
+      idx = i;
+      const r = runs[i];
+      $("#run").value = i;
+      $("#title").textContent = r.title;
+      $("#project").textContent = r.job;
+      $("#description").textContent = r.description;
+      $("#activity").textContent = r.activity;
+      input.value = r.draft;
+      feed.replaceChildren();
+      r.items.forEach((part) => entry(r, part));
+      status();
+      if (r.offset == null) bottom();
+      else feed.scrollTop = r.offset;
+    }
+    function toggle(on) {
+      const follow = nearEnd();
+      dialog.classList.toggle("chatting", on);
+      $("#toggle").setAttribute("aria-pressed", String(on));
+      if (on && follow) bottom();
+    }
+    function expand(wide) {
+      const follow = nearEnd();
+      dialog.classList.toggle("wide", wide);
+      const el = $("#expand");
+      el.title = wide ? "Restore sidebar" : "Expand to full screen";
+      el.setAttribute("aria-label", el.title);
+      el.innerHTML = icon(
+        wide
+          ? "M8 3v5H3 M16 21v-5h5 M3 8l5-5 M21 16l-5 5"
+          : "M14 3h7v7 M10 21H3v-7 M21 3l-7 7 M3 21l7-7",
+      );
+      if (follow) bottom();
+    }
+    runs.forEach((r, i) => {
+      const b = node("button", "", $(".list"));
+      b.className = "run";
+      node("span", "</>", b).className = "avatar";
+      const text = node("span", r.label, b);
+      node("small", r.job + " · " + r.title, text);
+      b.insertAdjacentHTML("beforeend", icon("M9 5l7 7-7 7"));
+      b.onclick = () => {
+        dialog.showModal();
+        expand(false);
+        toggle(false);
+        selectRun(i);
+      };
+      node("option", r.label, $("#run")).value = i;
+    });
+    $("#run").onchange = (e) => selectRun(Number(e.target.value));
+    $("#toggle").onclick = () => toggle(!dialog.classList.contains("chatting"));
+    $("#follow").onclick = () => toggle(true);
+    $("#expand").onclick = () => expand(!dialog.classList.contains("wide"));
+    $("#close").onclick = () => dialog.close();
+    input.oninput = () => {
+      runs[idx].draft = input.value;
+      status();
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        $("form").requestSubmit();
+      }
+    };
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      const i = idx,
+        r = runs[i],
+        text = r.draft.trim();
+      if (!text || r.pending || r.busy) return;
+      r.busy = true;
+      r.draft = input.value = "";
+      status();
+      bottom();
+      const part = ["user", text, "Sending…"];
+      add(r, part);
+      setTimeout(() => {
+        part[2] =
+          i === 0 ? "Accepted by the active turn" : "Queued until the current tool finishes";
+        if (idx === i) feed.querySelector(".user:last-child small").textContent = part[2];
+      }, 400);
+      setTimeout(() => {
+        r.busy = false;
+        if (i === 1) part[2] = "Received by Claude Code";
+        if (idx === i) {
+          feed.querySelector(".user:last-child small").textContent = part[2];
+          status();
+        }
+        add(r, [
+          "agent",
+          i === 0
+            ? "I’ll apply that guidance to the search work in this run."
+            : "I’ve received your follow-up in the settings migration session.",
+        ]);
+        add(r, [
+          "tool",
+          i === 0 ? "Search tests passed" : "Migration tests passed",
+          i === 0
+            ? "✓ incremental indexing\n3 tests passed"
+            : "✓ preserves comments\n2 tests passed",
+        ]);
+      }, 2000);
+    };
+    dialog.showModal();
+    expand(false);
+    toggle(true);
+    selectRun(0);
+  </script>
+</html>
