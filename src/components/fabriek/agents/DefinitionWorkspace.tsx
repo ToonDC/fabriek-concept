@@ -486,7 +486,7 @@ function FileView({
               <button
                 className="block w-full border-b px-4 py-3 text-left last:border-0 hover:bg-muted"
                 key={run.id}
-                onClick={() => openJob(run.job)}
+                onClick={() => openJob(run.job, run.id)}
               >
                 <span className="flex flex-wrap items-center justify-between gap-1 text-sm font-semibold">
                   {run.name}

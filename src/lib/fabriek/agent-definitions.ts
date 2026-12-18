@@ -1,3 +1,4 @@
+import type { FileUIPart } from "ai";
 import {
   updateVersions,
   type Conversation,
@@ -332,13 +333,13 @@ export function suggestion(
 type Library = {
   items: AgentDefinition[];
   files: DefinitionState;
-  chats: Record<string, Conversation>;
+  chats: Record<string, (Conversation[number] & { files?: FileUIPart[] })[]>;
 };
 export const initialLibrary: Library = { items: definitions, files: initialDefinitions, chats: {} };
 export type LibraryAction =
   | DefinitionAction
   | { type: "create"; definition: AgentDefinition }
-  | { type: "chat"; key: string; question: string; answer: string };
+  | { type: "chat"; key: string; question: string; answer: string; files?: FileUIPart[] };
 
 export function libraryReducer(state: Library, action: LibraryAction): Library {
   if (action.type === "create") {
@@ -351,10 +352,16 @@ export function libraryReducer(state: Library, action: LibraryAction): Library {
     };
   }
   if (action.type === "chat") {
-    const { key, question, answer } = action;
+    const { key, question, answer, files } = action;
     return {
       ...state,
-      chats: { ...state.chats, [key]: [...(state.chats[key] ?? []), { question, answer }] },
+      chats: {
+        ...state.chats,
+        [key]: [
+          ...(state.chats[key] ?? []),
+          { question, answer, ...(files?.length ? { files } : {}) },
+        ],
+      },
     };
   }
   return { ...state, files: definitionReducer(state.files, action) };

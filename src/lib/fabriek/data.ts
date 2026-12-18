@@ -33,6 +33,7 @@ export interface Project {
 
 export interface Job {
   lineHold?: string;
+  toolDecision?: "allowed" | "denied";
   id: string;
   title: string;
   project: string;

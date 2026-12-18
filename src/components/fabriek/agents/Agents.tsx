@@ -154,7 +154,7 @@ function Runs({
               <div className="space-y-1.5 sm:ml-12">
                 <button
                   className="max-[900px]:min-h-11 max-[900px]:content-center flex flex-wrap items-baseline gap-x-2 text-left text-sm font-medium hover:underline"
-                  onClick={() => openJob(run.job)}
+                  onClick={() => openJob(run.job, run.id)}
                 >
                   <span className="text-xs text-muted-foreground">{projectName(run.project)}</span>
                   <code className="text-xs text-primary">{run.job}</code>
@@ -212,10 +212,27 @@ export function Agents({
   const [definitions, setDefinitions] = useScreenState("agents.definitions", false);
   const q = search.trim().toLowerCase();
   const matches = (...fields: string[]) => fields.some((f) => f.toLowerCase().includes(q));
-  const observed = agents.filter(
-    (run) =>
-      projects.some((p) => p.id === run.project) && (project === "all" || project === run.project),
-  );
+  const observed = agents
+    .map((run) => {
+      const decision = jobs.find((job) => job.id === run.job && job.agent === run.id)?.toolDecision;
+      if (!decision) return run;
+      const { attention, ...current } = run;
+      return {
+        ...current,
+        status: "working" as const,
+        lastActivity:
+          decision === "allowed"
+            ? "Checking dependency compatibility"
+            : "Looking for an alternative without the dependency",
+        observed: "just now",
+        observedSec: 0,
+      };
+    })
+    .filter(
+      (run) =>
+        projects.some((p) => p.id === run.project) &&
+        (project === "all" || project === run.project),
+    );
   const runs =
     sim === "empty"
       ? []

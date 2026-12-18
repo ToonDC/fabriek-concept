@@ -35,7 +35,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { ChatStatus, FileUIPart, SourceDocumentUIPart } from "ai";
-import { CornerDownLeftIcon, ImageIcon, Monitor, PlusIcon, SquareIcon, XIcon } from "lucide-react";
+import {
+  CloudUpload,
+  CornerDownLeftIcon,
+  ImageIcon,
+  Monitor,
+  PlusIcon,
+  SquareIcon,
+  XIcon,
+} from "lucide-react";
 import { nanoid } from "nanoid";
 import type {
   ChangeEvent,
@@ -460,6 +468,8 @@ export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" 
   multiple?: boolean;
   // When true, accepts drops anywhere on document. Default false (opt-in).
   globalDrop?: boolean;
+  // Show a local drop target without changing where the form accepts files.
+  showDropIndicator?: boolean;
   // Render a hidden input with given name and keep it in sync for native form posts. Default false.
   syncHiddenInput?: boolean;
   // Minimal constraints
@@ -478,6 +488,7 @@ export const PromptInput = ({
   accept,
   multiple,
   globalDrop,
+  showDropIndicator = true,
   syncHiddenInput,
   maxFiles,
   maxFileSize,
@@ -680,61 +691,57 @@ export const PromptInput = ({
     }
   }, [files, syncHiddenInput]);
 
-  // Attach drop handlers on nearest form and document (opt-in)
+  const [draggingFiles, setDraggingFiles] = useState(false);
   useEffect(() => {
-    const form = formRef.current;
-    if (!form) {
-      return;
-    }
-    if (globalDrop) {
-      // when global drop is on, let the document-level handler own drops
-      return;
-    }
+    const target = globalDrop ? document.documentElement : formRef.current;
+    if (!target) return;
 
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
+    // Entering a child fires dragenter before the previous child fires dragleave.
+    let depth = 0;
+    const reset = () => {
+      depth = 0;
+      setDraggingFiles(false);
     };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
+    const enter = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      depth++;
+      setDraggingFiles(true);
     };
-    form.addEventListener("dragover", onDragOver);
-    form.addEventListener("drop", onDrop);
+    const over = (event: DragEvent) => {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      setDraggingFiles(true);
+    };
+    const leave = () => {
+      if (--depth <= 0) reset();
+    };
+    const drop = (event: DragEvent) => {
+      reset();
+      const data = event.dataTransfer;
+      if (!data?.types.includes("Files") && !data?.files.length) return;
+      event.preventDefault();
+      if (data.files.length) add(data.files);
+    };
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") reset();
+    };
+
+    target.addEventListener("dragenter", enter);
+    target.addEventListener("dragover", over);
+    target.addEventListener("dragleave", leave);
+    target.addEventListener("drop", drop);
+    window.addEventListener("dragend", reset);
+    window.addEventListener("blur", reset);
+    window.addEventListener("keydown", cancel);
     return () => {
-      form.removeEventListener("dragover", onDragOver);
-      form.removeEventListener("drop", onDrop);
-    };
-  }, [add, globalDrop]);
-
-  useEffect(() => {
-    if (!globalDrop) {
-      return;
-    }
-
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-    };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
-    };
-    document.addEventListener("dragover", onDragOver);
-    document.addEventListener("drop", onDrop);
-    return () => {
-      document.removeEventListener("dragover", onDragOver);
-      document.removeEventListener("drop", onDrop);
+      target.removeEventListener("dragenter", enter);
+      target.removeEventListener("dragover", over);
+      target.removeEventListener("dragleave", leave);
+      target.removeEventListener("drop", drop);
+      window.removeEventListener("dragend", reset);
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("keydown", cancel);
     };
   }, [add, globalDrop]);
 
@@ -864,7 +871,21 @@ export const PromptInput = ({
         type="file"
       />
       <form className={cn("w-full", className)} onSubmit={handleSubmit} ref={formRef} {...props}>
-        <InputGroup className="overflow-hidden">{children}</InputGroup>
+        <InputGroup className="overflow-hidden">
+          {children}
+          {showDropIndicator && draggingFiles && (
+            <div
+              role="status"
+              data-drop-indicator=""
+              className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] bg-card"
+            >
+              <div className="flex h-full items-center justify-center gap-2 rounded-[inherit] border-2 border-dashed border-primary/70 bg-primary/10 text-sm font-semibold text-primary">
+                <CloudUpload className="size-5" aria-hidden />
+                Drop files here
+              </div>
+            </div>
+          )}
+        </InputGroup>
       </form>
     </>
   );
@@ -949,13 +970,9 @@ export const PromptInputTextarea = ({
     (event) => {
       const items = event.clipboardData?.items;
 
-      if (!items) {
-        return;
-      }
-
       const files: File[] = [];
 
-      for (const item of items) {
+      for (const item of items ?? []) {
         if (item.kind === "file") {
           const file = item.getAsFile();
           if (file) {
@@ -964,8 +981,10 @@ export const PromptInputTextarea = ({
         }
       }
 
+      if (!files.length && event.clipboardData?.files?.length)
+        files.push(...event.clipboardData.files);
       if (files.length > 0) {
-        event.preventDefault();
+        if (!event.clipboardData.getData?.("text/plain")) event.preventDefault();
         attachments.add(files);
       }
     },

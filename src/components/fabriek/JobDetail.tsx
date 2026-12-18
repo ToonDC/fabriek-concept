@@ -1,3 +1,6 @@
+import { chatRuns } from "@/lib/fabriek/run-stories";
+import { RunChat } from "./RunChat";
+import { useRunChats, type RunChats } from "@/lib/fabriek/run-chat";
 import { useMobileNavigation } from "./mobile-navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useDiscardDialog } from "./DiscardDialog";
@@ -7,6 +10,8 @@ import { planningJob } from "@/lib/fabriek/planning/review";
 import { useState, useRef } from "react";
 import {
   AlertTriangle,
+  MessageSquareText,
+  ArrowLeft,
   Maximize2,
   Minimize2,
   Layers3,
@@ -125,7 +130,7 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
 
 function Permission({ job }: { job: Job }) {
   const { grantPermission, sim } = useFabriek();
-  const paused = sim === "disconnected";
+  const paused = sim !== "live";
   return (
     <Button
       size="sm"
@@ -304,21 +309,21 @@ function DetailBody({
   job,
   detail,
   expanded,
+  chatting,
 }: {
   job: Job;
   detail: JobDetailData | undefined;
   request: ChangeRequest;
   expanded: boolean;
+  chatting: boolean;
 }) {
   const mobile = useIsMobile();
   const { leavePanel } = useMobileNavigation();
   const { openJob, decisions, activity, reviews } = useFabriek();
   const decision = decisions[job.id];
+  const showPermission = job.attention?.kind === "permission" && !chatting;
   const hasAction =
-    !!decision ||
-    job.attention?.kind === "permission" ||
-    job.attention?.kind === "decision" ||
-    job.id === planningJob;
+    !!decision || showPermission || job.attention?.kind === "decision" || job.id === planningJob;
   const events = activity.filter((e) => e.jobId === job.id);
   const [section, setSection] = useState("Overview");
   const column = expanded ? "panel min-w-0 space-y-5 p-4 xl:p-5" : "space-y-6";
@@ -375,7 +380,7 @@ function DetailBody({
         </div>
         {hasAction && (
           <div className="min-w-0 space-y-3">
-            {job.attention?.kind === "permission" && (
+            {showPermission && (
               <div className="space-y-2 rounded-md border border-warning/40 bg-warning-soft p-3">
                 <p className="text-sm font-medium text-warning">Tool permission request</p>
                 <p className="font-mono text-xs text-foreground/85">cargo add toml_edit</p>
@@ -625,7 +630,23 @@ function DetailBody({
           )}
           {detail && (
             <Section title="Production line">
-              <Timeline steps={detail.timeline} />
+              <Timeline
+                steps={
+                  job.toolDecision
+                    ? detail.timeline.map((step) =>
+                        step.state === "current"
+                          ? {
+                              ...step,
+                              note:
+                                job.toolDecision === "allowed"
+                                  ? "Dependency approved"
+                                  : "Finding an alternative without the dependency",
+                            }
+                          : step,
+                      )
+                    : detail.timeline
+                }
+              />
             </Section>
           )}
 
@@ -689,18 +710,26 @@ function DetailBody({
 }
 
 export function JobDetail() {
-  const { selectedJobId } = useFabriek();
-  return selectedJobId ? <JobPanel /> : null;
+  const { selectedJobId, sim } = useFabriek();
+  const chats = useRunChats(sim === "live");
+  return selectedJobId ? <JobPanel chats={chats} /> : null;
 }
 
-function JobPanel() {
-  const { selectedJobId, openJob, jobs, projectName } = useFabriek();
+function JobPanel({ chats }: { chats: RunChats }) {
+  const { selectedJobId, selectedRunId, openJob, jobs, projectName } = useFabriek();
   const request = useChangeRequest(selectedJobId ?? "");
   const mobile = useIsMobile();
   const [wide, setExpanded] = useState(false);
   const expanded = mobile || wide;
   const scroll = useRef<HTMLDivElement>(null);
   const job = jobs.find((j) => j.id === selectedJobId);
+  const runs = job ? chatRuns(job) : [];
+  const run = selectedRunId
+    ? runs.find((r) => r.id === selectedRunId)
+    : (runs.find((r) => r.id === job?.agent) ?? runs[0]);
+  const [chatJob, setChatJob] = useState<string | null>(null);
+  const chatting = !!run && chatJob === job?.id;
+  const split = chatting && expanded && !mobile;
   const title = expanded ? "Restore sidebar" : "Expand to full screen";
   return (
     <Sheet
@@ -724,6 +753,8 @@ function JobPanel() {
             <div
               className={cn(
                 "relative shrink-0 border-b bg-card py-4 pr-14 min-[900px]:pr-24 pl-5",
+                chatting && "run-chat-head",
+                run && "pr-28 min-[900px]:pr-36",
                 expanded && "sm:pl-7",
               )}
             >
@@ -733,8 +764,21 @@ function JobPanel() {
               <SheetTitle className={cn("mt-1 text-lg leading-snug", expanded && "sm:text-2xl")}>
                 {job.title}
               </SheetTitle>
+              {run && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute right-14 top-1.5 text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-primary min-[900px]:right-[84px] min-[900px]:top-4"
+                  aria-label={mobile && chatting ? "Back to job" : "Run chat"}
+                  title={split ? "Hide run chat" : chatting ? "Back to job" : "Run chat"}
+                  aria-pressed={chatting}
+                  onClick={() => setChatJob(chatting ? null : job.id)}
+                >
+                  {mobile && chatting ? <ArrowLeft /> : <MessageSquareText />}
+                </Button>
+              )}
               <Button
-                className="max-[900px]:hidden absolute right-12 top-4 text-muted-foreground"
+                className="hidden min-[900px]:inline-flex absolute right-12 top-4 text-muted-foreground"
                 variant="ghost"
                 size="icon-sm"
                 aria-label={title}
@@ -742,21 +786,37 @@ function JobPanel() {
                 title={title}
                 onClick={() => {
                   setExpanded(!expanded);
-                  if (scroll.current) scroll.current.scrollTop = 0;
+                  if (!chatting && scroll.current) scroll.current.scrollTop = 0;
                 }}
               >
                 {expanded ? <Minimize2 /> : <Maximize2 />}
               </Button>
             </div>
-            <div key={job.id} ref={scroll} className="min-h-0 flex-1 overflow-y-auto">
-              <DetailBody
-                request={request}
-                job={job}
-                detail={jobDetails[job.id]}
-                expanded={expanded}
-              />
+            <div className="flex min-h-0 flex-1" key={job.id}>
+              <div
+                ref={scroll}
+                className={cn(
+                  "min-h-0 min-w-0 overflow-y-auto",
+                  split ? "w-[46%] min-w-[350px] max-w-[62%] resize-x border-r" : "flex-1",
+                  chatting && !split && "hidden",
+                )}
+              >
+                <DetailBody
+                  request={request}
+                  job={job}
+                  detail={jobDetails[job.id]}
+                  chatting={chatting}
+                  expanded={expanded && !split}
+                />
+              </div>
+              {chatting && (
+                <div className="min-w-0 flex-1">
+                  <RunChat job={job} runs={runs} run={run} chats={chats} />
+                </div>
+              )}
             </div>
             {mobile &&
+              !chatting &&
               (job.attention?.kind === "decision" || job.attention?.kind === "permission") && (
                 <div className="mobile-actions" key={"actions-" + job.id}>
                   {job.attention.kind === "permission" ? (

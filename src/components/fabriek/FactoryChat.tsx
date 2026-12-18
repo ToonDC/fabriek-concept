@@ -1,3 +1,11 @@
+import { simulatedUsage } from "@/lib/fabriek/usage";
+import { Context } from "@/components/ai-elements/context";
+import type { FileUIPart } from "ai";
+import { FileStrip, DraftFiles, DraftSubmit } from "./ChatAttachments";
+import { ComposerAdd } from "./ComposerAdd";
+import { ModelSelector } from "@/components/ai-elements/model-selector";
+import { defaultOptions, type ChatOptions } from "@/lib/fabriek/chat-models";
+import { useFabriek } from "@/lib/fabriek/store";
 import { FabHeader } from "./DashboardFab";
 import {
   Dialog,
@@ -8,7 +16,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUp, Maximize2, MessageSquare, Minus, Plus } from "lucide-react";
 import {
@@ -20,44 +28,110 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import {
   PromptInput,
   PromptInputFooter,
-  PromptInputSubmit,
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { MascotMark } from "./Brand";
 import { cn } from "@/lib/utils";
 
-type ChatState = {
+type Exchange = {
+  files: FileUIPart[];
+  text: string;
+  reply: string;
+  options: ChatOptions;
+};
+type ConversationState = {
+  conversationId: number;
+  draft: string;
+  messages: Exchange[];
+};
+type ChatState = ConversationState & {
   open: boolean;
   setOpen: (open: boolean) => void;
-  draft: string;
   setDraft: (draft: string) => void;
-  messages: string[];
-  send: (text: string) => void;
+  options: ChatOptions;
+  setOptions: (options: ChatOptions) => void;
+  send: (text: string, files?: FileUIPart[]) => void;
   reset: () => void;
 };
 const ChatContext = createContext<ChatState | null>(null);
 
 export function FactoryChatProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
+  const [conversation, setConversation] = useState<ConversationState>({
+    conversationId: 0,
+    draft: "",
+    messages: [],
+  });
+  const { conversationId } = conversation;
+  const [options, setOptions] = useState(defaultOptions);
+  const { jobs, prs, sim } = useFabriek();
+  function respond(text: string) {
+    if (sim === "empty" || sim === "loading") return "There’s no factory snapshot available yet.";
+    const limit = options.effort === "Low" ? 1 : options.effort === "High" ? 6 : 3;
+    if (/merge|pull request|\bPRs?\b/i.test(text)) {
+      const ready = prs.filter((pr) => pr.state === "Ready to merge");
+      if (!ready.length) return "No pull requests are ready to merge.";
+      return ready
+        .slice(0, limit)
+        .map((pr) => pr.ref + " · " + pr.title)
+        .join("\n");
+    }
+    const active = jobs.filter((job) => job.lifecycle === "active");
+    const needs = jobs.filter((job) => job.attention);
+    const attention = /attention|blocked|decision/i.test(text);
+    const matches = jobs.filter((job) => text.toLowerCase().includes(job.id.toLowerCase()));
+    const list = matches.length ? matches : attention ? needs : active;
+    const heading = matches.length
+      ? "Matching jobs"
+      : attention
+        ? needs.length + " jobs need attention."
+        : active.length +
+          " active jobs · " +
+          jobs.filter((job) => job.lifecycle === "completed").length +
+          " completed";
+    return [
+      heading,
+      ...list
+        .slice(0, limit)
+        .map((job) => job.id + " · " + job.title + " — " + (job.attention?.reason ?? job.work)),
+    ].join("\n");
+  }
   return (
     <ChatContext.Provider
       value={{
         open,
         setOpen,
-        draft,
-        setDraft,
-        messages,
-        send: (text) => {
-          if (!text.trim()) return;
-          setMessages((prev) => [...prev, text.trim()]);
-          setDraft("");
+        ...conversation,
+        setDraft: (draft) => setConversation((current) => ({ ...current, draft })),
+        options,
+        setOptions,
+        send: (text, files = []) => {
+          if (!text.trim() && !files.length) return;
+          setConversation((current) => {
+            // Attachment conversion can finish after the user starts a new chat.
+            if (current.conversationId !== conversationId) return current;
+            const exchange = {
+              files,
+              text,
+              reply: text.trim()
+                ? respond(text)
+                : "Attachment preview only. Files stay on this device.",
+              options,
+            };
+            return {
+              conversationId,
+              messages: [...current.messages, exchange],
+              draft: current.draft === text ? "" : current.draft,
+            };
+          });
         },
         reset: () => {
-          setMessages([]);
-          setDraft("");
+          setConversation((current) => ({
+            conversationId: current.conversationId + 1,
+            messages: [],
+            draft: "",
+          }));
         },
       }}
     >
@@ -75,7 +149,13 @@ function useFactoryChat() {
 export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
   const mobile = useIsMobile();
   const [confirm, setConfirm] = useState(false);
-  const { draft, setDraft, messages, send, reset, setOpen } = useFactoryChat();
+  const { conversationId, draft, setDraft, messages, options, setOptions, send, reset, setOpen } =
+    useFactoryChat();
+  const usage = simulatedUsage(
+    options.model,
+    { input: "", output: "What’s next in the factory?", files: 0 },
+    messages.map((m) => ({ input: m.text, output: m.reply, files: m.files.length })),
+  );
   const controls = (
     <>
       <div className="min-w-0 flex-1">
@@ -174,23 +254,24 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
               ))}
             </div>
           )}
-          {messages.map((text, index) => (
-            <Message key={index} from="user">
-              <MessageContent className="group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground">
-                <MessageResponse
-                  skipHtml
-                  disallowedElements={["img", "iframe", "video", "audio", "script", "style"]}
-                >
+          {messages.map(({ files, text, reply, options }, index) => (
+            <Fragment key={index}>
+              <Message from="user">
+                <MessageContent className="whitespace-pre-wrap [overflow-wrap:anywhere] group-[.is-user]:bg-transparent group-[.is-user]:p-0">
+                  <FileStrip files={files} />
                   {text}
-                </MessageResponse>
-              </MessageContent>
-            </Message>
+                </MessageContent>
+              </Message>
+              <Message from="assistant">
+                <strong className="text-xs text-primary">
+                  {options.model} · {options.effort}
+                </strong>
+                <MessageContent className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {reply}
+                </MessageContent>
+              </Message>
+            </Fragment>
           ))}
-          {messages.length > 0 && (
-            <p role="status" className="text-xs text-muted-foreground">
-              Message added to this preview. The factory is not connected to chat yet.
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-3 text-xs">
             <Button variant="link" size="sm" className="px-0" asChild>
               <Link to="/reviews">Review pending decisions</Link>
@@ -203,7 +284,13 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
         <ConversationScrollButton aria-label="Scroll to latest message" />
       </Conversation>
       <div className={cn("shrink-0 px-4 pb-4 pt-2", !compact && "mx-auto w-full max-w-3xl")}>
-        <PromptInput onSubmit={({ text }) => send(text)} maxFiles={0}>
+        <PromptInput
+          key={conversationId}
+          className="agent-composer"
+          onSubmit={({ text, files }) => send(text, files)}
+          multiple
+        >
+          <DraftFiles />
           <PromptInputTextarea
             aria-label="Message the factory"
             placeholder="Ask the factory…"
@@ -213,21 +300,19 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
             onKeyDown={(e) => {
               if (mobile && e.key === "Escape") e.currentTarget.blur();
             }}
-            onPaste={(e) => {
-              if (e.clipboardData.files.length) e.preventDefault();
-            }}
           />
-          <PromptInputFooter className="justify-end">
-            {mobile && (
-              <span className="mr-auto text-xs text-muted-foreground">
-                Simulation · No live connection
-              </span>
-            )}
-            <PromptInputSubmit status="ready" disabled={!draft.trim()} aria-label="Send message">
+          <PromptInputFooter className="gap-1 px-2">
+            <ComposerAdd draft={draft} edit={setDraft} />
+            <Context usage={usage} />
+            <ModelSelector value={options} onChange={setOptions} />
+            <DraftSubmit text={draft} status="ready" aria-label="Send message">
               <ArrowUp />
-            </PromptInputSubmit>
+            </DraftSubmit>
           </PromptInputFooter>
         </PromptInput>
+        <p className="mt-1 text-center text-[11px] text-muted-foreground">
+          Simulation · Sample factory data
+        </p>
       </div>
     </section>
   );

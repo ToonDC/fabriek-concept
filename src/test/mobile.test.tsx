@@ -270,3 +270,98 @@ it("keeps a mobile agent edit in its dialog through preview and cancelled discar
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText("New instructions")).toBeVisible();
 });
+
+it("keeps the factory composer model and effort when expanding the floating chat", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const page = (compact: boolean) => (
+    <FabriekProvider>
+      <FactoryChatProvider>
+        <FactoryChatSurface compact={compact} />
+      </FactoryChatProvider>
+    </FabriekProvider>
+  );
+  const view = render(page(true));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Model/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Claude Sonnet 4" }));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Effort/ }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Low" }));
+  fireEvent.click(screen.getByText("Summarize project progress"));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await screen.findByText("Claude Sonnet 4 · Low");
+  view.rerender(page(false));
+  expect(screen.getByRole("button", { name: /^Model/ })).toHaveTextContent("Claude Sonnet 4");
+  expect(screen.getByRole("button", { name: /^Effort/ })).toHaveTextContent("Low");
+  expect(screen.getByText("Claude Sonnet 4 · Low")).toBeVisible();
+});
+
+it.each([390, 1280])(
+  "ignores an attachment completed after a Factory chat reset at %ipx",
+  async (width) => {
+    window.innerWidth = width;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal(
+      "URL",
+      class extends URL {
+        static override createObjectURL = () => "blob:old-chat";
+        static override revokeObjectURL = vi.fn();
+      },
+    );
+    const file = new File(["sample"], "old-chat.txt", { type: "text/plain" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ blob: async () => file })),
+    );
+    let finishRead!: () => void;
+    const reading = new Promise<void>((started) => {
+      vi.stubGlobal(
+        "FileReader",
+        class {
+          result = "data:text/plain;base64,c2FtcGxl";
+          onloadend!: () => void;
+          readAsDataURL() {
+            finishRead = () => this.onloadend();
+            started();
+          }
+        },
+      );
+    });
+    render(
+      <FabriekProvider>
+        <FactoryChatProvider>
+          <FactoryChatSurface compact={width > 900} />
+        </FactoryChatProvider>
+      </FabriekProvider>,
+    );
+    const input = () => screen.getByLabelText("Message the factory");
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    fireEvent.change(input(), { target: { value: "Old conversation" } });
+    fireEvent.paste(input(), { clipboardData: { files: [file] } });
+    click("Send message");
+    await reading;
+    click("New conversation");
+    if (width < 900) click("Start new chat");
+    fireEvent.change(input(), { target: { value: "New draft" } });
+
+    await act(async () => finishRead());
+
+    expect(input()).toHaveValue("New draft");
+    expect(screen.queryByText("Old conversation")).toBeNull();
+    expect(screen.queryByText("old-chat.txt")).toBeNull();
+    click("Send message");
+    expect(await screen.findByText("New draft")).toBeVisible();
+  },
+);

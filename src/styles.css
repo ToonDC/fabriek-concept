@@ -502,3 +502,93 @@ button.dashboard-fab:active img {
 .fab-inset .fab-ledge {
   border-radius: 0;
 }
+
+/* The composer is the single filled surface beneath the activity feed. */
+.agent-composer { container: composer / inline-size; }
+.agent-composer > [data-slot="input-group"] {
+  flex-direction:column;
+  height:auto;
+  background: color-mix(in oklab, var(--foreground) 5%, var(--card));
+  border: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent);
+  border-radius: 18px;
+  box-shadow: none;
+}
+.agent-composer > [data-slot="input-group"]:focus-within {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 9%, transparent);
+}
+.agent-composer textarea[data-slot="input-group-control"] {
+  min-height: 3.75rem;
+  padding: 12px 14px 6px;
+  line-height: 1.45;
+}
+.agent-composer [data-slot="input-group-addon"] {
+  padding: 6px 10px 10px;
+  gap: 8px;
+}
+.agent-composer .composer-add,
+.agent-composer .composer-models button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--foreground) 13%, transparent);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.agent-composer .composer-add, .agent-composer button[type="submit"] {
+  border-radius: 50%;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.agent-composer button[type="submit"]:disabled {
+  background: color-mix(in oklab, var(--foreground) 64%, var(--card));
+  color: var(--card);
+  opacity: 1;
+}
+.agent-composer :is(.composer-add,.composer-models button):is(:hover,[aria-expanded=true]) {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+@container composer (width < 420px) {
+  .agent-composer .effort-label { display:none; }
+  .agent-composer .composer-models, .agent-composer [data-slot="input-group-addon"] {gap: 5px;}
+  .agent-composer .composer-models button {padding-inline: 8px; gap:4px; font-size:12px;}
+  .agent-composer [data-slot="input-group-addon"] {padding-inline: 8px;}
+  .agent-composer textarea[data-slot="input-group-control"] { min-height: 3.25rem; }
+}
+@media (pointer:coarse) {
+  .agent-composer :is(.composer-add, .composer-models button, button[type="submit"]) {height:40px;}
+  .agent-composer :is(.composer-add, button[type="submit"]) {width:40px;}
+}
+@media (max-height:490px) {
+  .agent-composer textarea[data-slot="input-group-control"] {min-height:36px;padding-block:6px;}
+  .agent-composer [data-slot="input-group-addon"] {padding-block:3px 6px;}
+}
+
+.agent-composer .composer-usage { margin-left:auto; padding-inline:5px; }
+.agent-composer .composer-usage + .composer-models { margin-left:0; }
+.agent-composer .usage-price::before { content:"·"; margin-right:6px; }
+@container composer (width < 560px) {
+  .agent-composer .effort-label { display:none; }
+  .agent-composer .composer-usage { padding-inline:2px; }
+  .agent-composer .usage-percent { display:none; }
+  .agent-composer .usage-price::before { display:none; }
+}
+@container composer (width < 395px) {
+  .agent-composer .usage-price { display:none; }
+  .agent-composer .usage-percent { display:inline; }
+  .agent-composer .composer-usage { gap:3px; }
+}
+@container composer (width < 335px) {
+  .agent-composer .usage-percent, .agent-composer .composer-models button svg { display:none; }
+  .agent-composer .composer-models button { padding-inline:6px; }
+  .agent-composer .composer-usage { width:32px; }
+}

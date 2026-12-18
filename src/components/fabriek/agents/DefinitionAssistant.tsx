@@ -1,3 +1,5 @@
+import type { FileUIPart } from "ai";
+import { FileStrip, DraftFiles, DraftSubmit, AttachButton } from "../ChatAttachments";
 import { Fragment, useState } from "react";
 import { ArrowUp, FileDiff, Sparkles } from "lucide-react";
 import {
@@ -9,7 +11,6 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import {
   PromptInput,
   PromptInputFooter,
-  PromptInputSubmit,
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
@@ -49,14 +50,15 @@ export function DefinitionAssistant({
   const [open, setOpen] = useState(false);
   const question = useReviewDraft(["agent-chat", definition.id, file]);
   const { confirm, dialog } = useDiscardDialog();
-  function send(value: string) {
-    const prompt = value.trim();
-    if (!prompt) return;
+  function send(value: string, files: FileUIPart[] = []) {
+    const prompt = value;
+    if (!prompt.trim() && !files.length) return;
     updateAgentLibrary({
       type: "chat",
       key,
       question: prompt,
-      answer: fileSuggestion(file, prompt),
+      files,
+      answer: prompt.trim() ? fileSuggestion(file, prompt) : "",
     });
     if (value === question.value) question.change("");
   }
@@ -95,30 +97,40 @@ export function DefinitionAssistant({
                 a concrete example.
               </MessageContent>
             </Message>
-            {messages.map(({ question, answer }, i) => {
+            {messages.map(({ files, question, answer }, i) => {
               const included = text.includes(answer);
               return (
                 <Fragment key={i}>
                   <Message from="user">
-                    <MessageContent>{question}</MessageContent>
+                    <MessageContent className="whitespace-pre-wrap">
+                      <FileStrip files={files ?? []} />
+                      {question}
+                    </MessageContent>
                   </Message>
                   <Message from="assistant">
                     <MessageContent className="[&_h2]:text-sm [&_h2]:font-semibold">
                       <MessageResponse>{answer}</MessageResponse>
                     </MessageContent>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="self-start"
-                      disabled={included}
-                      onClick={() => {
-                        setOpen(false);
-                        preview(text.trimEnd() + "\n\n" + answer);
-                      }}
-                    >
-                      <FileDiff />
-                      {included ? "Already in file" : "Preview as edit"}
-                    </Button>
+                    {answer && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="self-start"
+                        disabled={included}
+                        onClick={() => {
+                          setOpen(false);
+                          preview(text.trimEnd() + "\n\n" + answer);
+                        }}
+                      >
+                        <FileDiff />
+                        {included ? "Already in file" : "Preview as edit"}
+                      </Button>
+                    )}
+                    {!answer && (
+                      <span className="text-xs text-muted-foreground">
+                        Attachment preview only. Files stay on this device.
+                      </span>
+                    )}
                   </Message>
                 </Fragment>
               );
@@ -140,7 +152,12 @@ export function DefinitionAssistant({
               </Button>
             ))}
           </div>
-          <PromptInput maxFiles={0} onSubmit={({ text }) => send(text)}>
+          <PromptInput
+            className="agent-composer"
+            multiple
+            onSubmit={({ text, files }) => send(text, files)}
+          >
+            <DraftFiles />
             <PromptInputTextarea
               aria-label="Ask about this file"
               placeholder={"Suggest a change to " + file + "…"}
@@ -148,13 +165,10 @@ export function DefinitionAssistant({
               onChange={(event) => question.change(event.target.value)}
             />
             <PromptInputFooter className="justify-end">
-              <PromptInputSubmit
-                status="ready"
-                disabled={!question.value.trim()}
-                aria-label="Send question"
-              >
+              <AttachButton />
+              <DraftSubmit text={question.value} status="ready" aria-label="Send question">
                 <ArrowUp />
-              </PromptInputSubmit>
+              </DraftSubmit>
             </PromptInputFooter>
           </PromptInput>
         </div>

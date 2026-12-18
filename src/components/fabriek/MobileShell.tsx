@@ -24,11 +24,11 @@ export function MobileShell({ items }: { items: typeof nav }) {
     if (!v) return;
     const update = () => {
       const style = document.documentElement.style;
-      if (v.height < window.innerHeight - 110) style.setProperty("--keyboard-open", "1");
-      else if (style.getPropertyValue("--keyboard-open")) {
-        style.removeProperty("--keyboard-open");
-        document.querySelector<HTMLTextAreaElement>(".chat-page textarea:focus")?.blur();
-      }
+      // Keep composer buttons in place when focus moves off the textarea.
+      document.documentElement.toggleAttribute(
+        "data-keyboard-open",
+        v.height < window.innerHeight - 110,
+      );
       style.setProperty("--view-height", v.height + "px");
       style.setProperty("--view-top", v.offsetTop + "px");
     };
@@ -38,6 +38,7 @@ export function MobileShell({ items }: { items: typeof nav }) {
     return () => {
       v.removeEventListener("resize", update);
       v.removeEventListener("scroll", update);
+      document.documentElement.removeAttribute("data-keyboard-open");
     };
   }, []);
   return (
