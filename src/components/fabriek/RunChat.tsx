@@ -1,12 +1,26 @@
+import { simulatedUsage } from "@/lib/fabriek/usage";
+import type { FileUIPart } from "ai";
+import { FileStrip, DraftFiles, DraftSubmit } from "./ChatAttachments";
+import { ComposerAdd } from "./ComposerAdd";
 import { ModelSelector } from "@/components/ai-elements/model-selector";
 import { defaultOptions, providerFor } from "@/lib/fabriek/chat-models";
 import { storyFor, type ChatRun } from "@/lib/fabriek/run-stories";
 import { prerequisites } from "@/lib/fabriek/action-center";
 import { JobEvidence, Citation } from "./JobEvidence";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Context } from "@/components/ai-elements/context";
+import { Fragment, useEffect, useRef } from "react";
 import type { StickToBottomContext } from "use-stick-to-bottom";
-import { ArrowUp, ShieldQuestion, BookMarked } from "lucide-react";
+import {
+  ArrowUp,
+  ShieldQuestion,
+  BookMarked,
+  UserRound,
+  Bot,
+  Lightbulb,
+  Check,
+  X,
+  Activity,
+} from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -16,7 +30,6 @@ import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
   PromptInputFooter,
-  PromptInputSubmit,
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
@@ -33,13 +46,12 @@ import { useFabriek } from "@/lib/fabriek/store";
 import { cn } from "@/lib/utils";
 import { Emblem } from "./agents/Emblem";
 
+const plainReply =
+  "group-[.is-user]:bg-transparent group-[.is-user]:px-0 group-[.is-user]:py-0 group-[.is-user]:rounded-none";
 function PermissionCard({ job }: { job: Job }) {
   const { grantPermission, denyPermission, sim } = useFabriek();
   return (
-    <section
-      aria-label="Tool permission"
-      className="space-y-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm"
-    >
+    <section aria-label="Tool permission" className="space-y-2 py-2 text-sm">
       <h3 className="flex items-center gap-2 font-semibold text-warning">
         <ShieldQuestion className="size-4" />
         Allow this dependency change?
@@ -48,14 +60,16 @@ function PermissionCard({ job }: { job: Job }) {
       <p className="text-xs">This decision applies only to this command in {job.id}.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={sim !== "live"} onClick={() => grantPermission(job.id)}>
+          <Check aria-hidden />
           Allow once
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="link"
           disabled={sim !== "live"}
           onClick={() => denyPermission(job.id)}
         >
+          <X aria-hidden />
           Deny
         </Button>
       </div>
@@ -63,7 +77,15 @@ function PermissionCard({ job }: { job: Job }) {
   );
 }
 
-export function RunChat({
+export function RunChat(props: Parameters<typeof JobConversation>[0]) {
+  return (
+    <section aria-label="Run chat" className="run-chat flex h-full min-w-0 flex-col bg-card">
+      <JobConversation key={runKey(props.run)} {...props} />
+    </section>
+  );
+}
+
+function JobConversation({
   job,
   runs,
   run,
@@ -80,7 +102,6 @@ export function RunChat({
   const story = storyFor(job);
   const brief = useRef<HTMLDivElement>(null);
   const transcript = useRef<StickToBottomContext>(null);
-  const [contextOpen, setContextOpen] = useState(false);
   const session = chats.get(id);
   const pending = job.attention?.kind === "permission" && job.agent === run.id;
   const unavailable =
@@ -134,23 +155,30 @@ export function RunChat({
   }
   const canSend = connected && !pending && !busy;
   const recipient = discussion ? "Ask about this job" : "Message " + run.name;
-  const send = (text: string) => {
-    if (!canSend || !text.trim()) return;
-    chats.send(id, story, text, options);
+  const send = (text: string, files: FileUIPart[] = []) => {
+    if (!canSend || (!text.trim() && !files.length)) return;
+    chats.send(id, story, text, options, files);
     void transcript.current?.scrollToBottom();
   };
   const streaming = lines < total && connected;
-  const tokens =
-    Math.ceil(
-      (JSON.stringify(story).length +
-        session.turns.reduce((sum, t) => sum + t.answer.length + t.message.length, 0)) /
-        4,
-    ) +
-    story.files.length * 1250;
-  const percent = Math.min(100, Math.round(tokens / 1280));
+  const { answer, previousUsage, ...briefData } = story;
+  const usage = simulatedUsage(
+    options.model,
+    {
+      input: JSON.stringify(briefData),
+      output: answer + (sample.output?.slice(0, lines).join("\n") ?? ""),
+      files: story.files.length,
+    },
+    session.turns.map((t) => ({
+      input: t.message,
+      output: displayedAnswer(t),
+      files: t.files.length,
+    })),
+    previousUsage,
+  );
   return (
-    <section aria-label="Run chat" className="run-chat flex h-full min-w-0 flex-col bg-card">
-      <div className="run-chat-status flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+    <>
+      <div className="run-chat-status flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Emblem id={definitionId(run.id)} small />
           {runs.length === 1 ? (
@@ -159,7 +187,7 @@ export function RunChat({
             <select
               aria-label="Agent run"
               value={run.id}
-              className="min-h-11 rounded-md border bg-card px-2 text-sm font-medium"
+              className="min-h-11 bg-transparent px-2 text-sm font-medium"
               onChange={(event) => openJob(job.id, event.target.value)}
             >
               {runs.map((r) => (
@@ -186,55 +214,6 @@ export function RunChat({
             <span className="size-1.5 rounded-full bg-current" />
             {status}
           </span>
-          <Popover open={contextOpen} onOpenChange={setContextOpen}>
-            <PopoverTrigger
-              aria-label="Context usage"
-              title="Context usage"
-              className="grid size-7 place-items-center rounded-full hover:bg-muted"
-            >
-              <svg viewBox="0 0 24 24" className="size-5 -rotate-90" aria-hidden>
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="9"
-                  strokeWidth="3"
-                  fill="none"
-                  stroke="currentColor"
-                  className="text-border"
-                />
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="9"
-                  strokeWidth="3"
-                  fill="none"
-                  pathLength="100"
-                  strokeDasharray={percent + " 100"}
-                  stroke="currentColor"
-                  className="text-primary"
-                />
-              </svg>
-            </PopoverTrigger>
-            <PopoverContent align="end" collisionPadding={14} className="space-y-2 text-sm">
-              <strong>Context · {percent}% used</strong>
-              <p className="text-xs text-muted-foreground">
-                About {tokens.toLocaleString("en-US")} of 128,000 simulated tokens across{" "}
-                {story.files.length} files, the job brief and this discussion.
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setContextOpen(false);
-                  transcript.current?.stopScroll();
-                  brief.current?.scrollIntoView?.({ block: "start" });
-                }}
-              >
-                <BookMarked />
-                Jump to job brief
-              </Button>
-            </PopoverContent>
-          </Popover>
         </div>
       </div>
       <Conversation
@@ -248,13 +227,19 @@ export function RunChat({
           <div ref={brief} className="flex items-center gap-2 text-xs text-muted-foreground">
             <BookMarked className="size-3.5" />
             Job brief · {job.id}
-            <span className="h-px flex-1 bg-border" />
           </div>
           <Message from="user">
-            <MessageContent>{job.title}</MessageContent>
+            <span className="inline-flex items-center gap-1 self-end text-xs text-muted-foreground">
+              <UserRound aria-hidden className="size-3.5" />
+              You
+            </span>
+            <MessageContent className={plainReply}>{job.title}</MessageContent>
           </Message>
           <Message from="assistant">
-            <strong className="text-xs text-primary">{discussion ? "Job notes" : run.name}</strong>
+            <strong className="inline-flex items-center gap-2 text-xs text-primary">
+              <Bot className="size-4" aria-hidden />
+              {discussion ? "Job notes" : run.name}
+            </strong>
             <MessageContent>
               <p>
                 {story.brief} <Citation story={story} />
@@ -262,14 +247,19 @@ export function RunChat({
             </MessageContent>
           </Message>
           <Message from="user">
-            <MessageContent>{story.question}</MessageContent>
+            <span className="inline-flex items-center gap-1 self-end text-xs text-muted-foreground">
+              <UserRound aria-hidden className="size-3.5" />
+              You
+            </span>
+            <MessageContent className={plainReply}>{story.question}</MessageContent>
           </Message>
           <Message from="assistant">
             <MessageContent>{story.answer}</MessageContent>
           </Message>
           {!run.discussion && (
             <Message from="assistant">
-              <strong className="text-xs text-primary">
+              <strong className="inline-flex gap-2 items-center text-xs text-primary">
+                <Activity className="size-4" aria-hidden />
                 {run.name} · {sample.provider} · {unavailable ? "Last update" : "Work log"}
               </strong>
               <MessageContent>
@@ -316,12 +306,20 @@ export function RunChat({
             return (
               <Fragment key={i}>
                 <Message from="user">
-                  <MessageContent className="whitespace-pre-wrap">{turn.message}</MessageContent>
+                  <span className="inline-flex items-center gap-1 self-end text-xs text-muted-foreground">
+                    <UserRound aria-hidden className="size-3.5" />
+                    You
+                  </span>
+                  <MessageContent className={cn(plainReply, "whitespace-pre-wrap")}>
+                    <FileStrip files={turn.files} />
+                    {turn.message}
+                  </MessageContent>
                   <span className="text-right text-xs text-muted-foreground">{receipt}</span>
                 </Message>
                 {answer && (
                   <Message from="assistant">
-                    <strong className="text-xs text-primary">
+                    <strong className="inline-flex gap-2 items-center text-xs text-primary">
+                      <Activity className="size-4" aria-hidden />
                       {turn.options.model} · {turn.options.effort}
                     </strong>
                     <MessageContent className="whitespace-pre-wrap">{answer}</MessageContent>
@@ -342,11 +340,12 @@ export function RunChat({
                     <Button
                       key={label}
                       type="button"
-                      variant="outline"
+                      variant="link"
                       size="sm"
-                      className="rounded-full bg-card text-xs font-medium text-primary shadow-none"
+                      className="gap-1.5 px-0 text-xs font-medium text-primary"
                       onClick={() => send(label)}
                     >
+                      <Lightbulb aria-hidden />
                       {label}
                     </Button>
                   ),
@@ -354,33 +353,51 @@ export function RunChat({
             </div>
           )}
         </ConversationContent>
-        <ConversationScrollButton aria-label="Jump to latest output" />
+        <ConversationScrollButton
+          variant="ghost"
+          className="border-0 shadow-none text-primary"
+          aria-label="Jump to latest output"
+        />
       </Conversation>
       <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3 pt-2 sm:px-5">
-        <PromptInput key={id} maxFiles={0} onSubmit={({ text }) => send(text)}>
+        <PromptInput
+          className="agent-composer"
+          key={id}
+          multiple
+          onSubmit={({ text, files }) => send(text, files)}
+        >
+          <DraftFiles />
           <PromptInputTextarea
             aria-label={recipient}
             placeholder={recipient + "…"}
-            maxLength={4000}
             className="min-h-12 max-h-[20dvh]"
             value={session.draft}
             onChange={(e) => chats.edit(id, e.target.value)}
           />
           <PromptInputFooter className="gap-1 px-2">
+            <ComposerAdd draft={session.draft} edit={(text) => chats.edit(id, text)} />
+            <Context
+              usage={usage}
+              onJump={() => {
+                transcript.current?.stopScroll();
+                brief.current?.scrollIntoView?.({ block: "start" });
+              }}
+            />
             <ModelSelector value={options} onChange={(next) => chats.configure(id, next)} />
-            <PromptInputSubmit
+            <DraftSubmit
+              text={session.draft}
               aria-label="Send message"
               status="ready"
-              disabled={!canSend || !session.draft.trim()}
+              disabled={!canSend}
             >
               <ArrowUp />
-            </PromptInputSubmit>
+            </DraftSubmit>
           </PromptInputFooter>
         </PromptInput>
         <p className="mt-2 text-center text-[11px] text-muted-foreground">
           Simulation · <span>{hint}</span>
         </p>
       </div>
-    </section>
+    </>
   );
 }

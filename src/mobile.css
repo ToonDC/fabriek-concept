@@ -271,10 +271,10 @@
     height: calc(var(--view-height, 100dvh) - var(--head) - var(--tabs));
     min-height: 0;
   }
-  body:has(.chat-page textarea:focus) .mobile-tabs {
+  html[data-keyboard-open] body:has(.chat-page) .mobile-tabs {
     display: none;
   }
-  .chat-page:has(textarea:focus) {
+  html[data-keyboard-open] .chat-page {
     height: calc(var(--view-height, 100dvh) - var(--head) - var(--safe-bottom));
   }
   .chat-page .fab-view {

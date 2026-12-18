@@ -1,12 +1,6 @@
-import { useState, type ReactNode } from "react";
-import {
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  CircleDot,
-  ListChecks,
-  type LucideIcon,
-} from "lucide-react";
+import { Tool } from "./tool";
+import { type ReactNode } from "react";
+import { CheckCircle2, Circle, CircleDot, ListChecks, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function TraceStep({
@@ -22,25 +16,19 @@ export function TraceStep({
   initiallyOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(initiallyOpen);
   return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted/70 focus-visible:outline-offset-[-3px] max-[900px]:min-h-11"
-      >
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="min-w-0 font-medium">{title}</span>
-        <span className="ml-auto text-right tabular-nums text-muted-foreground">{detail}</span>
-        <ChevronRight
-          className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-90")}
-          aria-hidden
-        />
-      </button>
-      {open && children}
-    </div>
+    <Tool
+      icon={Icon}
+      title={title}
+      initiallyOpen={initiallyOpen}
+      detail={
+        <span className="ml-auto min-w-0 truncate text-right text-xs tabular-nums text-muted-foreground">
+          {detail}
+        </span>
+      }
+    >
+      {children}
+    </Tool>
   );
 }
 

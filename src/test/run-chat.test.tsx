@@ -235,5 +235,86 @@ it("updates the migration plan after approval and keeps the terminal open when o
     within(screen.getByRole("region", { name: "Run chat" })).getByRole("button", { name: /^Plan/ }),
   ).toHaveTextContent("2 of 4 done");
   const output = await screen.findByText(/Updated Cargo.toml/, {}, { timeout: 2000 });
-  expect(output.closest("details")).toHaveAttribute("open");
+  expect(output).toBeVisible();
+  expect(output.closest('[data-slot="code-block-content"]')).toBeTruthy();
+  const disclosure = output.closest('[data-slot="trace-collapsible"]')!;
+  const trigger = within(disclosure as HTMLElement).getByRole("button");
+  expect(trigger).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(trigger);
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText(/Updated Cargo.toml/)).toBeNull();
+});
+it("retains a pasted image in the simulated turn even without a text caption", async () => {
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static override createObjectURL = vi.fn(() => "blob:example");
+      static override revokeObjectURL = vi.fn();
+    },
+  );
+  const file = new File(["x"], "check.png", { type: "image/png" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ blob: async () => file })),
+  );
+  mount();
+  click("Search");
+  click("Run chat");
+  expect(draft()).not.toHaveAttribute("maxlength");
+  fireEvent.paste(draft(), { clipboardData: { files: [file] } });
+  expect(button("Send message")).toBeEnabled();
+  click("Send message");
+  await screen.findByText("Sending…");
+  expect(screen.getByAltText("check.png").getAttribute("src")).toMatch(/^data:image\/png/);
+  expect(screen.queryByRole("button", { name: "Remove check.png" })).toBeNull();
+});
+
+it("shows search sources, a reviewer conversation and editable questions in the real job panel", () => {
+  mount(390);
+  click("Search");
+  click("Run chat");
+  fireEvent.click(screen.getByRole("button", { name: /Web search/ }));
+  expect(screen.getByRole("link", { name: /Using Web Workers/ })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Agent review/ }));
+  click("Open Probe chat");
+  expect(screen.getByRole("dialog", { name: /Probe/ })).toHaveTextContent("rename");
+  click("Close");
+  fireEvent.click(screen.getByRole("radio", { name: "Current folder" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Renames" }));
+  click("Preview answers");
+  expect(screen.getByText("Preview only · Nothing sent")).toBeVisible();
+  click("Context usage");
+  expect(screen.getByText("Simulated cost")).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: "Context used" })).toBeVisible();
+});
+
+it("shows inline theme previews and expands an image on demand", () => {
+  mount(320);
+  click("FB-1040");
+  click("Run chat");
+  expect(screen.getByAltText("Current palette")).toBeVisible();
+  click("Enlarge Proposed palette");
+  expect(screen.getByRole("dialog", { name: "Proposed palette" })).toBeVisible();
+});
+
+it("shows a drop target only for file drags and accepts large text", () => {
+  mount(390);
+  click("Search");
+  click("Run chat");
+  const box = draft();
+  const content = "  multiline text\n".repeat(3000);
+  fireEvent.change(box, { target: { value: content } });
+  expect(box).toHaveValue(content);
+  fireEvent.dragEnter(box, { dataTransfer: { types: ["text/plain"] } });
+  expect(screen.queryByText("Drop files here")).toBeNull();
+  const drag = {
+    dataTransfer: {
+      types: ["Files"],
+      files: [new File(["a"], "notes.txt", { type: "text/plain" })],
+    },
+  };
+  fireEvent.dragEnter(box, drag);
+  expect(screen.getByText("Drop files here")).toBeVisible();
+  fireEvent.dragLeave(box, drag);
+  expect(screen.queryByText("Drop files here")).toBeNull();
 });

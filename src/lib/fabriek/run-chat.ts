@@ -1,3 +1,4 @@
+import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useState } from "react";
 import type { Job } from "./data";
 import { stories, type ChatRun, type Story } from "./run-stories";
@@ -70,11 +71,20 @@ const samples: Record<string, Sample> = {
 
 export function sampleFor(run: ChatRun, job: Job): Sample {
   if (run.discussion)
-    return { provider: "Claude Code", message: stories[job.id]?.answer ?? job.title };
-  const sample = samples[run.id] ?? { provider: "Claude Code", message: run.lastActivity };
+    return {
+      provider: "Claude Code",
+      message: stories[job.id]?.answer ?? job.title,
+    };
+  const sample = samples[run.id] ?? {
+    provider: "Claude Code",
+    message: run.lastActivity,
+  };
   if (!job.toolDecision || job.agent !== run.id) return sample;
   if (job.toolDecision === "denied")
-    return { ...sample, next: "I’ll look for a migration path using the existing dependencies." };
+    return {
+      ...sample,
+      next: "I’ll look for a migration path using the existing dependencies.",
+    };
   return {
     ...sample,
     command: "cargo add toml_edit",
@@ -101,7 +111,13 @@ function reply(story: Story, text: string, effort: string) {
   return effort === "Low" ? answer.split(/(?<=\.) |\n/)[0]! : answer;
 }
 
-type Turn = { message: string; answer: string; step: number; options: ChatOptions };
+type Turn = {
+  files: FileUIPart[];
+  message: string;
+  answer: string;
+  step: number;
+  options: ChatOptions;
+};
 type Session = {
   draft: string;
   turns: Turn[];
@@ -151,11 +167,21 @@ export function useRunChats(live: boolean) {
     setSessions((prev) => ({ ...prev, [id]: change(prev[id] ?? empty) }));
   }
   const follow = useCallback((id: string, total: number) => {
-    update(id, (s) => ({ ...s, total, lines: s.total === total ? s.lines : Math.min(1, total) }));
+    update(id, (s) => ({
+      ...s,
+      total,
+      lines: s.total === total ? s.lines : Math.min(1, total),
+    }));
   }, []);
-  function send(id: string, story: Story, value: string, options: ChatOptions) {
-    const message = value.trim();
-    if (!live || !message) return;
+  function send(
+    id: string,
+    story: Story,
+    value: string,
+    options: ChatOptions,
+    files: FileUIPart[] = [],
+  ) {
+    const message = value;
+    if (!live || (!message.trim() && !files.length)) return;
     update(id, (s) =>
       isResponding(s)
         ? s
@@ -164,7 +190,16 @@ export function useRunChats(live: boolean) {
             draft: s.draft === value ? "" : s.draft,
             turns: [
               ...s.turns,
-              { message, answer: reply(story, message, options.effort), options, step: 0 },
+              {
+                files,
+                message,
+                answer:
+                  files.length && !message.trim()
+                    ? "Attachment preview only. Files stay on this device."
+                    : reply(story, message, options.effort),
+                options,
+                step: 0,
+              },
             ],
           },
     );

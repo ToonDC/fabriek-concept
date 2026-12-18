@@ -17,8 +17,17 @@ Open [Mobile before and after](docs/mobile-before-after.html) in a browser to co
 - **Planning** — Comment on a range of Markdown lines, edit a specification and compare revisions.
 - **Review IDE** — Compare selected sample commits with `main`, comment on either side of a diff and check outstanding reviews.
 - **Agents** — Create an agent profile, edit its instructions and choose a preferred model. Set default assignments in Settings or override them for one project.
-- **Run chat** — Open any job and select the chat icon beside Expand. Inspect the plan, files and checks, or jump to the job brief from the context ring. Try FB-1042 for simulated Codex output, FB-1047 for a Claude Code permission request, FB-1046 for a failure trace and FB-1050 for a queued discussion. Expand on desktop for a side-by-side view.
-- **Model and effort** — Choose both in the composer for each job or in Factory chat. Responses use local sample data. Messages, settings, tool decisions and drafts last until you reload the page.
+- **Run chat** — Open a job and select the chat icon beside Expand. Follow the simulated output, inspect files and checks, or expand the panel to see job details alongside the conversation on desktop.
+- **Chat controls** — Choose the model and effort, paste text or images, or drop files into the composer. Files stay in the browser. The context ring opens a [usage breakdown](docs/run-chat-mobile.png) and links back to the job brief.
+- **Usage estimates** — Job and Factory chat use fictional counts, a 128,000-token sample window and example USD rates for the selected model. Follow-ups approximate text at four characters per token and reserve 1,250 tokens per file. Switching models reprices the sample conversation. The app has no access to local agent sessions or billing.
+
+| Try this job | What to explore |
+| --- | --- |
+| FB-1042 | Expand a web search, preview multiple answers, then open Probe’s chat under Agent review. |
+| FB-1047 | Inspect saved answers and approve or deny a simulated Claude Code command. |
+| FB-1040 | Compare syntax palettes and tap a thumbnail for the full image. |
+| FB-1046 | Inspect test failures and the stack trace. |
+| FB-1050 | Check queue dependencies and discuss the plan before work starts. |
 
 For a tour without installing anything, download [the visual guide](docs/index.html) and open it in your browser. The single HTML file includes 88 screenshots, short explanations and links to individual views.
 

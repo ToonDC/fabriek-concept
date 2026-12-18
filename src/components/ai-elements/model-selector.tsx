@@ -1,4 +1,4 @@
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { InputGroupButton } from "@/components/ui/input-group";
 import {
   DropdownMenu,
@@ -19,7 +19,7 @@ export function ModelSelector({
   onChange: (options: ChatOptions) => void;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-0.5">
+    <div className="composer-models ml-auto flex min-w-0 items-center gap-2">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <InputGroupButton
@@ -62,7 +62,7 @@ export function ModelSelector({
             className="shrink-0 px-1.5 text-xs"
             aria-label={"Effort · " + value.effort}
           >
-            <SlidersHorizontal className="size-3.5 max-[360px]:hidden" />
+            <span className="effort-label">Effort</span>
             {value.effort}
             <ChevronDown className="size-3" />
           </InputGroupButton>

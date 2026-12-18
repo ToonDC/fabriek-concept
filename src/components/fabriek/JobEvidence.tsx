@@ -1,3 +1,16 @@
+import { withReplies } from "@/lib/fabriek/run-activity";
+import { TraceCard } from "./TraceCard";
+import { FileStrip } from "./ChatAttachments";
+import {
+  Dialog,
+  DialogContent,
+  DialogTrigger,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { MessageSquare } from "lucide-react";
+import { Tool, ToolOutput } from "@/components/ai-elements/tool";
 import {
   Bot,
   CircleAlert,
@@ -9,7 +22,6 @@ import {
   ListTodo,
   SquareTerminal,
   TestTube2,
-  ChevronRight,
   BookOpen,
 } from "lucide-react";
 import { Plan, TraceStep } from "@/components/ai-elements/plan";
@@ -23,7 +35,7 @@ export function Citation({ story }: { story: Story }) {
   return (
     <Popover>
       <PopoverTrigger
-        className="ml-1 inline-flex min-h-6 items-center gap-1 rounded bg-muted px-1.5 align-middle text-[11px] font-medium text-muted-foreground hover:text-primary"
+        className="ml-1 inline-flex min-h-6 items-center gap-1 px-1 align-middle text-[11px] font-medium text-muted-foreground hover:text-primary"
         aria-label="View sources"
       >
         <BookOpen className="size-3" aria-hidden />
@@ -58,7 +70,7 @@ function FileTree({ files }: { files: Story["files"] }) {
             <Folder className="size-3.5" />
             {folder}
           </div>
-          <div className="ml-1.5 border-l pl-3">
+          <div className="ml-1.5 pl-3">
             {items.map(([name, note]) => (
               <details key={name}>
                 <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-primary hover:underline">
@@ -117,12 +129,67 @@ function Results({ checks, trace }: Pick<Story, "checks" | "trace">) {
         })}
       </ul>
       {trace && (
-        <details className="mx-3 mb-3 rounded-md bg-danger-soft p-2 text-xs">
+        <details className="mx-3 mb-3 py-2 text-xs">
           <summary className="cursor-pointer font-medium text-danger">Stack trace</summary>
           <pre className="mt-2 whitespace-pre-wrap break-words leading-5">{trace.join("\n")}</pre>
         </details>
       )}
     </TraceStep>
+  );
+}
+
+function Reviewer({ review, turns }: { review: [string, string]; turns: Story["reviewChat"] }) {
+  const [name, summary] = review;
+  return (
+    <TraceStep title="Agent review" icon={Bot} detail={name}>
+      <p className="pb-2 text-[13px]">{summary}</p>
+      {turns && (
+        <Dialog>
+          <DialogTrigger className="inline-flex min-h-10 items-center gap-2 text-xs font-medium text-primary hover:underline">
+            <MessageSquare className="size-4" />
+            Open {name} chat
+          </DialogTrigger>
+          <DialogContent className="max-h-[90dvh] overflow-auto">
+            <DialogHeader>
+              <DialogTitle>{name} · Agent review</DialogTitle>
+              <DialogDescription>Simulated subagent conversation</DialogDescription>
+            </DialogHeader>
+            <ol className="space-y-4 text-sm">
+              {turns.map(([who, text], i) => (
+                <li key={i}>
+                  <strong className="text-xs text-primary">{who}</strong>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ol>
+          </DialogContent>
+        </Dialog>
+      )}
+    </TraceStep>
+  );
+}
+
+// The sample shows the same editor snippet with each job palette.
+function PalettePreview({ palettes }: { palettes: NonNullable<Story["palettes"]> }) {
+  return (
+    <FileStrip
+      files={palettes.map(([filename, string, comment, selection]) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="300" viewBox="0 0 520 300">
+    <rect width="520" height="300" fill="#141b25"/>
+    <g font-family="monospace" font-size="21" fill="#e1e9fa">
+    <text x="24" y="46" font-weight="bold">${filename}</text>
+    <text x="24" y="112" fill="${comment}">// Open the current project</text>
+    <text x="24" y="156">const name = <tspan fill="${string}">"Atlas"</tspan></text>
+    <rect x="20" y="180" width="238" height="34" fill="${selection}"/>
+    <text x="24" y="204">openProject(name)</text></g></svg>`;
+        return {
+          type: "file",
+          filename,
+          mediaType: "image/svg+xml",
+          url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+        };
+      })}
+    />
   );
 }
 
@@ -144,27 +211,32 @@ export function JobEvidence({
   const { stopScroll } = useStickToBottomContext();
   return (
     <div
-      className="divide-y overflow-hidden rounded-xl border bg-card"
+      className="min-w-0 space-y-1"
       onClickCapture={(event) => {
         // Expanding a trace should keep its heading in view as the content grows.
         if ((event.target as Element).closest("button, summary")) stopScroll();
       }}
     >
+      {story.activity &&
+        withReplies(story.activity).map((entry, index) => <TraceCard key={index} {...entry} />)}
+      {story.palettes && <PalettePreview palettes={story.palettes} />}
       {command && (
-        <details open className="group/tool">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-xs hover:bg-muted/70">
-            <SquareTerminal className="size-4 shrink-0 text-muted-foreground" />
-            <code>{command}</code>
-            <span className="ml-auto text-muted-foreground">
+        <Tool
+          icon={SquareTerminal}
+          title={command}
+          initiallyOpen
+          status={streaming ? "running" : undefined}
+          detail={
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
               {streaming ? "Running" : output.length + " lines"}
             </span>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground group-open/tool:rotate-90" />
-          </summary>
-          <pre className="whitespace-pre-wrap bg-[#142b2e] px-4 py-3 font-mono text-xs leading-6 text-[#b8f5de]">
+          }
+        >
+          <ToolOutput label="Output">
             {output.join("\n")}
             {streaming ? " ▍" : ""}
-          </pre>
-        </details>
+          </ToolOutput>
+        </Tool>
       )}
       <TraceStep
         title={waitingOn ? "Proposed files" : "Files inspected"}
@@ -173,11 +245,7 @@ export function JobEvidence({
       >
         <FileTree files={story.files} />
       </TraceStep>
-      {story.review && (
-        <TraceStep title="Agent review" icon={Bot} detail={story.review[0]}>
-          <p className="px-4 pb-3 text-[13px]">{story.review[1]}</p>
-        </TraceStep>
-      )}
+      {story.review && <Reviewer review={story.review} turns={story.reviewChat} />}
       {!streaming && <Results {...story} />}
       {waitingOn && (
         <TraceStep

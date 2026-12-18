@@ -1,3 +1,4 @@
+import { type RichEntry } from "./run-activity";
 import { agents, agentName, type Agent, type Job } from "./data";
 
 // These are local job records, including work with no active worker. A worker
@@ -12,6 +13,16 @@ export type Story = {
   checks?: [string, string, "pass" | "fail" | "stale"][];
   review?: [string, string];
   trace?: string[];
+  activity?: RichEntry[];
+  previousUsage?: {
+    input: number;
+    cached: number;
+    output: number;
+    reasoning: number;
+    used: number;
+  };
+  reviewChat?: [string, string][];
+  palettes?: [string, string, string, string][];
 };
 
 export const stories: Record<string, Story> = {
@@ -72,6 +83,53 @@ export const stories: Record<string, Story> = {
     ],
   },
   "FB-1042": {
+    previousUsage: { input: 184000, cached: 127000, output: 9800, reasoning: 3300, used: 49800 },
+    activity: [
+      {
+        kind: "searches",
+        searches: [
+          {
+            label: "Search",
+            queries: ["Web Worker message ordering and cancellation"],
+            links: [
+              {
+                title: "Using Web Workers",
+                domain: "developer.mozilla.org",
+                url: "https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers",
+              },
+              {
+                title: "Worker.postMessage()",
+                domain: "developer.mozilla.org",
+                url: "https://developer.mozilla.org/en-US/docs/Web/API/Worker/postMessage",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        kind: "questions",
+        questions: [
+          { title: "Where should search start?", options: ["Whole workspace", "Current folder"] },
+          {
+            title: "Which changes should the index track?",
+            options: ["Renames", "New files", "Deletions"],
+            multiple: true,
+          },
+        ],
+      },
+    ],
+    reviewChat: [
+      [
+        "Forge-2",
+        "Check input latency while the worker is indexing. Can the old query overwrite the next one?",
+      ],
+      [
+        "Probe",
+        "I ran the 10,000-file fixture. Input latency was 34 ms. The stale result was dropped.",
+      ],
+      ["Forge-2", "What still needs a regression test?"],
+      ["Probe", "Try a rename between two batches and make sure only the new path appears."],
+    ],
     brief:
       "The existing directory walker already understands workspace exclusions. I can reuse it without adding another watcher.",
     question: "What keeps typing responsive during indexing?",
@@ -103,6 +161,30 @@ export const stories: Record<string, Story> = {
     ],
   },
   "FB-1047": {
+    previousUsage: { input: 96400, cached: 60200, output: 5900, reasoning: 1700, used: 35200 },
+    activity: [
+      {
+        kind: "questions",
+        questions: [
+          {
+            title: "Which settings must survive migration?",
+            options: ["Comments", "Key order", "Blank lines"],
+            multiple: true,
+          },
+        ],
+      },
+      {
+        kind: "answers",
+        answers: [
+          {
+            question: "Which settings must survive migration?",
+            values: ["Comments", "Key order"],
+            answer: "Comments and key order",
+            note: "Keep the original file for rollback.",
+          },
+        ],
+      },
+    ],
     brief:
       "The settings reader currently drops comments when it rewrites an INI file. I compared the round-trip options before changing the dependency list.",
     question: "What happens to the original configuration?",
@@ -263,6 +345,10 @@ export const stories: Record<string, Story> = {
     ],
   },
   "FB-1040": {
+    palettes: [
+      ["Current palette", "#84b394", "#6a7a8a", "#34405f"],
+      ["Proposed palette", "#a5e8b3", "#98aabb", "#374983"],
+    ],
     brief:
       "The new syntax palette is on the integration branch. I’m applying the seven commits in order to preserve the theme changes.",
     question: "Which tokens changed?",
