@@ -40,12 +40,15 @@ type Exchange = {
   reply: string;
   options: ChatOptions;
 };
-type ChatState = {
+type ConversationState = {
+  conversationId: number;
+  draft: string;
+  messages: Exchange[];
+};
+type ChatState = ConversationState & {
   open: boolean;
   setOpen: (open: boolean) => void;
-  draft: string;
   setDraft: (draft: string) => void;
-  messages: Exchange[];
   options: ChatOptions;
   setOptions: (options: ChatOptions) => void;
   send: (text: string, files?: FileUIPart[]) => void;
@@ -55,8 +58,12 @@ const ChatContext = createContext<ChatState | null>(null);
 
 export function FactoryChatProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [messages, setMessages] = useState<Exchange[]>([]);
+  const [conversation, setConversation] = useState<ConversationState>({
+    conversationId: 0,
+    draft: "",
+    messages: [],
+  });
+  const { conversationId } = conversation;
   const [options, setOptions] = useState(defaultOptions);
   const { jobs, prs, sim } = useFabriek();
   function respond(text: string) {
@@ -95,29 +102,36 @@ export function FactoryChatProvider({ children }: { children: ReactNode }) {
       value={{
         open,
         setOpen,
-        draft,
-        setDraft,
-        messages,
+        ...conversation,
+        setDraft: (draft) => setConversation((current) => ({ ...current, draft })),
         options,
         setOptions,
         send: (text, files = []) => {
           if (!text.trim() && !files.length) return;
-          setMessages((prev) => [
-            ...prev,
-            {
+          setConversation((current) => {
+            // Attachment conversion can finish after the user starts a new chat.
+            if (current.conversationId !== conversationId) return current;
+            const exchange = {
               files,
               text,
               reply: text.trim()
                 ? respond(text)
                 : "Attachment preview only. Files stay on this device.",
               options,
-            },
-          ]);
-          setDraft("");
+            };
+            return {
+              conversationId,
+              messages: [...current.messages, exchange],
+              draft: current.draft === text ? "" : current.draft,
+            };
+          });
         },
         reset: () => {
-          setMessages([]);
-          setDraft("");
+          setConversation((current) => ({
+            conversationId: current.conversationId + 1,
+            messages: [],
+            draft: "",
+          }));
         },
       }}
     >
@@ -135,21 +149,8 @@ function useFactoryChat() {
 export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
   const mobile = useIsMobile();
   const [confirm, setConfirm] = useState(false);
-  const {
-    draft,
-    setDraft,
-    messages,
-    options,
-    setOptions,
-    send,
-    reset: resetChat,
-    setOpen,
-  } = useFactoryChat();
-  const [composerVersion, setComposerVersion] = useState(0);
-  function reset() {
-    setComposerVersion((v) => v + 1);
-    resetChat();
-  }
+  const { conversationId, draft, setDraft, messages, options, setOptions, send, reset, setOpen } =
+    useFactoryChat();
   const usage = simulatedUsage(
     options.model,
     { input: "", output: "What’s next in the factory?", files: 0 },
@@ -284,7 +285,7 @@ export function FactoryChatSurface({ compact = false }: { compact?: boolean }) {
       </Conversation>
       <div className={cn("shrink-0 px-4 pb-4 pt-2", !compact && "mx-auto w-full max-w-3xl")}>
         <PromptInput
-          key={composerVersion}
+          key={conversationId}
           className="agent-composer"
           onSubmit={({ text, files }) => send(text, files)}
           multiple
